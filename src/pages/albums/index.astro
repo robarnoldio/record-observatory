@@ -5,6 +5,7 @@ import AlbumTextDivider from '../../components/albumtextdivider.astro';
 import { SLOT, headingLine, leaderGap, shorten, shortenUnique } from '../../lib/text.js';
 import { albumMeta } from '../../lib/formats.js';
 import { groupByYear, yearCounts } from '../../lib/years.js';
+import { buildLabelPages } from '../../lib/labels.js';
 import AlphabetPicker from '../../components/alphabetpicker.astro';
 import YearPicker from '../../components/yearpicker.astro';
 const { albums } = loadAlbumPages();
@@ -19,6 +20,7 @@ const yearGroups = groupByYear(albums);
 const { counts, unknown } = yearCounts(yearGroups);
 // Siblings (same artist) keep year-view rows distinguishable, like the album-page heading.
 const titlesByArtist = new Map([...artists.entries()].map(([key, entries]) => [key, entries.map(album => album.title)]));
+const labelPages = buildLabelPages(albums);
 const initials = [...artists.values()].map(entries => artistInitial(entries[0].artist));
 ---
 <AlbumTextLayout title="Owned LP albums" dashboardTypography>
@@ -27,6 +29,7 @@ const initials = [...artists.values()].map(entries => artistInitial(entries[0].a
     <AlphabetPicker available={initials} />
     <YearPicker counts={counts} unknown={unknown} />
   </div>
+  <p class="label-links">labels: {labelPages.map(label => <Fragment><a href={`/labels/${label.slug}/`} tabindex="0">{label.name}</a>{' · '}</Fragment>)}<a href="/labels/" tabindex="0">all labels</a></p>
   <div data-bin="artist">
   {Array.from(artists.values(), (entries, index) => (
     <section id={`artist-${entries[0].artistSlug}`} data-letter={initials[index]}>
@@ -72,4 +75,5 @@ const initials = [...artists.values()].map(entries => artistInitial(entries[0].a
 <style>
   /* The two pickers sit side by side; the year picker starts at column 40 of the 78. */
   .pickers { display: flex; margin-top: calc(1lh + 1rem); margin-bottom: calc(1lh + 0.75rem); }
+  .label-links { margin: calc(-1lh - 0.25rem) 0 calc(1lh + 0.5rem) 0; }
 </style>

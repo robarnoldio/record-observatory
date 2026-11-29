@@ -4,7 +4,7 @@
 const { tabbable = true } = Astro.props;
 const pathname = Astro.url.pathname;
 const active = /^\/artists(?:\/|$)/.test(pathname) ? '/artists/'
-  : /^\/albums(?:\/|$)/.test(pathname) ? '/albums/' : '/';
+  : /^\/(?:albums|labels)(?:\/|$)/.test(pathname) ? '/albums/' : '/';  // label pages are a way to browse albums
 const tabs = [['/', 'OBSERVATORY'], ['/artists/', 'ARTISTS'], ['/albums/', 'LP ALBUMS']];
 // The selected tab is bracketed; the others are padded with spaces. Both are part of the link.
 const edges = href => (href === active ? ['[', ']'] : [' ', ' ']);

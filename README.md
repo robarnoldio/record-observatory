@@ -111,6 +111,18 @@ whose Format is only `LP, Comp`; an unknown `release_id` fails the build.
 by these pages yet: its existing reference-matching behavior is unchanged, and a
 future album-identity marker convention remains to be defined.
 
+Label pages: `data/labels.json` lists the labels that get a page (slug, display name, and a
+case-insensitive `match` pattern tested against each label string). `/labels/` lists them with
+album counts and `/labels/<slug>/` lists the albums, linked from a `labels:` row under the pickers on
+the album index. The Discogs `Label` column repeats itself (`Impulse!, Impulse!`), so labels are split
+on `, ` and deduped (`labelsOf()` in `src/lib/labels.js`). An album is on a label when any label string on
+any owned copy matches, not only the first (`A&M Records, CTI Records` is a CTI pressing), and spelling
+variants merge through the pattern (`Impulse!`, `ABC Impulse!`, `MCA Impulse!`). Rows follow the index's
+year view (artist and title on line 1, year, catalog number and `also <label>` on line 2), in year order
+with undated albums last and the index's artist order within a year. An album on two configured labels
+appears on both pages and names the other. A malformed config, a duplicate slug, or a label that matches
+no albums fails the build. The label pages bracket the LP ALBUMS nav tab.
+
 The homepage, artist index, and album pages share `navigation.astro`; only the
 active navigation section is bracketed and marked with `aria-current`.
 

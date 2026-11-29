@@ -1,0 +1,7 @@
+[
+  { "slug": "cti", "name": "CTI", "match": "^cti records$" },
+  { "slug": "ecm", "name": "ECM", "match": "^ecm records$" },
+  { "slug": "blue-note", "name": "Blue Note", "match": "^blue note( records)?$" },
+  { "slug": "impulse", "name": "Impulse!", "match": "impulse" },
+  { "slug": "verve", "name": "Verve", "match": "^verve( records)?$" }
+]

@@ -1,0 +1,41 @@
+---
+import { loadAlbumPages } from '../../lib/albums.js';
+import { buildLabelPages } from '../../lib/labels.js';
+import { SLOT, headingLine, leaderGap, shorten } from '../../lib/text.js';
+import { yearCopy } from '../../lib/formats.js';
+import AlbumTextLayout from '../../components/albumtextlayout.astro';
+import AlbumTextDivider from '../../components/albumtextdivider.astro';
+
+export function getStaticPaths() {
+  const { albums } = loadAlbumPages();
+  return buildLabelPages(albums).map(label => ({ params: { label: label.slug }, props: { label } }));
+}
+
+const { label } = Astro.props;
+const { albums } = loadAlbumPages();
+// Siblings (same artist) keep two rows from reading the same once shortened, as on the album index.
+const titlesByArtist = new Map();
+for (const album of albums) titlesByArtist.set(album.artistKey, [...(titlesByArtist.get(album.artistKey) ?? []), album.title]);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+---
+<AlbumTextLayout title={`${label.name} albums`} dashboardTypography>
+  <h1 class="visually-hidden">{label.name} albums</h1>
+  <p class="label-nav"><a href="/labels/" tabindex="0">‹ all labels</a></p>
+  <AlbumTextDivider title={label.name} stats={`${plural(label.entries.length, 'album')} · ${plural(label.copyCount, 'owned copy').replace('copys', 'copies')}`}>
+    <ul class="album-links year-rows">{label.entries.map(({ album, also }) => {
+      const suffix = album.copies.length > 1 ? ` [${album.copies.length}]` : '';
+      // Line 1: artist left, title (the only link) right, a dot leader between, as in the year view.
+      // Line 2: year, catalog number, and any other configured label the album is also on.
+      const line = headingLine(album.artist, album.title, titlesByArtist.get(album.artistKey), SLOT - suffix.length);
+      const gap = leaderGap(line.artistText.length + line.titleText.length + suffix.length);
+      const meta = [album.year ?? 'unknown', yearCopy(album)['Catalog#']?.trim(), also.length && `also ${also.join(', ')}`].filter(Boolean).join(' · ');
+      return <li>
+        <span class="line">{line.artistText}{gap}<a href={album.href} aria-label={line.full} tabindex="0">{line.titleText}</a>{suffix}</span>
+        <span class="line meta">{'   '}{shorten(meta, SLOT - 3)}</span>
+      </li>;
+    })}</ul>
+  </AlbumTextDivider>
+</AlbumTextLayout>
+<style>
+  .label-nav { margin: calc(1lh + 0.5rem) 0 0; }
+</style>

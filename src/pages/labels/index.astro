@@ -1,0 +1,22 @@
+---
+import { loadAlbumPages } from '../../lib/albums.js';
+import { buildLabelPages } from '../../lib/labels.js';
+import { SLOT, leaderGap } from '../../lib/text.js';
+import AlbumTextLayout from '../../components/albumtextlayout.astro';
+import AlbumTextDivider from '../../components/albumtextdivider.astro';
+
+const labels = buildLabelPages(loadAlbumPages().albums);
+const count = label => `${label.entries.length} ${label.entries.length === 1 ? 'album' : 'albums'}`;
+---
+<AlbumTextLayout title="Labels" dashboardTypography>
+  <h1 class="visually-hidden">Labels</h1>
+  <p class="label-nav"><a href="/albums/" tabindex="0">‹ all albums</a></p>
+  <AlbumTextDivider title="labels" stats={`${labels.length} labels`}>
+    <ul class="album-links year-rows">{labels.map(label => (
+      <li><span class="line"><a href={`/labels/${label.slug}/`} tabindex="0">{label.name}</a>{leaderGap(label.name.length + count(label).length)}{count(label)}</span></li>
+    ))}</ul>
+  </AlbumTextDivider>
+</AlbumTextLayout>
+<style>
+  .label-nav { margin: calc(1lh + 0.5rem) 0 0; }
+</style>
