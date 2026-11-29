@@ -122,6 +122,9 @@ year view (artist and title on line 1, year, catalog number and `also <label>` o
 with undated albums last and the index's artist order within a year. An album on two configured labels
 appears on both pages and names the other. A malformed config, a duplicate slug, or a label that matches
 no albums fails the build. The label pages bracket the LP ALBUMS nav tab.
+The homepage top-labels widget counts with the same rule (`labelCounts()`): labels split and deduped per
+record, spelling variants of a configured label folded into its most common spelling, biggest first. It counts
+records (copies), so its numbers can run higher than the album counts on the label pages.
 
 The homepage, artist index, and album pages share `navigation.astro`; only the
 active navigation section is bracketed and marked with `aria-current`.

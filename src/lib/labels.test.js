@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildLabelPages, labelsOf } from './labels.js';
+import { buildLabelPages, labelCounts, labelsOf } from './labels.js';
 
 const album = (title, year, ...labels) => ({
   title, year, copies: labels.map(Label => ({ Label })),
@@ -62,4 +62,19 @@ test('a bad label config fails loudly', () => {
   assert.throws(() => buildLabelPages(albums, [cti, cti]), /Duplicate label slug/);
   assert.throws(() => buildLabelPages(albums, [{ slug: 'x', name: 'X', match: '(' }]), /Invalid match pattern/);
   assert.throws(() => buildLabelPages(albums, [{ slug: 'x', name: 'X', match: 'nothing' }]), /matches no albums/);
+});
+
+test('labelCounts splits and dedupes labels so a record counts once per label', () => {
+  const records = [{ Label: 'Columbia, Columbia' }, { Label: 'Columbia' }, { Label: 'A&M Records, CTI Records' }, { Label: '' }];
+  assert.deepEqual(labelCounts(records, [cti]), [['Columbia', 2], ['A&M Records', 1], ['CTI Records', 1]]);
+});
+
+test('labelCounts folds spelling variants of a configured label into the most common one', () => {
+  const records = [{ Label: 'Impulse!' }, { Label: 'Impulse!, Impulse!' }, { Label: 'ABC Impulse!' }, { Label: 'MCA Records, MCA Impulse!, Impulse!' }];
+  assert.deepEqual(labelCounts(records, [impulse]), [['Impulse!', 4], ['MCA Records', 1]]);
+});
+
+test('labelCounts leaves a configured label with one spelling as written, and breaks ties by name', () => {
+  const records = [{ Label: 'Verve Records' }, { Label: 'Atlantic' }, { Label: 'Capitol Records' }];
+  assert.deepEqual(labelCounts(records, [verve]), [['Atlantic', 1], ['Capitol Records', 1], ['Verve Records', 1]]);
 });

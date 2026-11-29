@@ -1,26 +1,16 @@
 ---
-import { sortByCount } from '../lib/collection.js';
+import { labelCounts } from '../lib/labels.js';
 import { frameFooter, fillTo } from '../lib/frame.js';
 
 const { collection } = Astro.props;
 
 const footer = frameFooter();
 
-const labelCounts = collection.reduce((counts, record) => {
-  const label = record.Label?.trim();
+// [label, records] pairs, biggest first. Labels are split and deduped per record and spelling
+// variants merged (see labelCounts), so "Columbia, Columbia" counts under "Columbia".
+const allLabels = labelCounts(collection);
 
-  if (!label) return counts;
-
-  counts[label] = (counts[label] || 0) + 1;
-
-  return counts;
-}, {});
-
-const allLabels = Object.entries(labelCounts);
-
-const topLabels = sortByCount(
-  [...allLabels]
-).slice(0, 20);
+const topLabels = allLabels.slice(0, 20);
 
 const labelRows = topLabels.map(
   ([label, count]) =>

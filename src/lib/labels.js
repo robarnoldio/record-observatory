@@ -46,3 +46,26 @@ export function buildLabelPages(albums, labels = config) {
     };
   });
 }
+
+// Records per label for the homepage widget, biggest first (ties alphabetical). Each record counts
+// once under each of its distinct labels, so the counts add up to more than the record total. Spelling
+// variants of a configured label (`Impulse!`, `ABC Impulse!`, `MCA Impulse!`) fold into the spelling
+// the collection uses most; a label with a single spelling keeps it ("CTI Records" stays as written).
+export function labelCounts(records, labels = config) {
+  const compiled = compileLabels(labels);
+  const seen = new Map();
+  for (const record of records) for (const label of labelsOf(record)) seen.set(label, (seen.get(label) ?? 0) + 1);
+  const canonical = new Map();
+  for (const { pattern } of compiled) {
+    const group = [...seen].filter(([label]) => pattern.test(label))
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    for (const [label] of group) if (!canonical.has(label)) canonical.set(label, group[0][0]);
+  }
+  const counts = new Map();
+  for (const record of records) {
+    for (const label of new Set(labelsOf(record).map(raw => canonical.get(raw) ?? raw))) {
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+  }
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
