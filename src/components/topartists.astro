@@ -1,51 +1,31 @@
 ---
-import { sortByCount } from '../lib/collection.js';
-import { frameFooter, fillTo } from '../lib/frame.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { artistCounts, loadAlbumPages } from '../lib/albums.js';
+import { frameFooter, fillParts } from '../lib/frame.js';
 
 const { collection } = Astro.props;
 
 const footer = frameFooter();
 
-const artistCounts = collection.reduce((counts, record) => {
-  const artist = record.Artist;
+// [artist, records, href] pairs, biggest first. Counted per grouped artist (see artistCounts), so
+// Frank Zappa and The Mothers are one row; the href is the artist's catalog page when it has one.
+const referenceSlugs = fs.readdirSync(path.resolve('reference'))
+  .filter(name => name.endsWith('.json'))
+  .map(name => name.replace(/\.json$/, ''));
+const allArtists = artistCounts(loadAlbumPages().albums, referenceSlugs);
 
-  if (!artist) return counts;
+const rowParts = ([artist, count]) => fillParts(artist, ` ${count}`, 70, '.·');
 
-  counts[artist] = (counts[artist] || 0) + 1;
+const artistRows = allArtists.slice(0, 10).map(entry => ({ href: entry[2], parts: rowParts(entry) }));
 
-  return counts;
-}, {});
-
-const allArtists = Object.entries(artistCounts);
-
-const topArtists = sortByCount(
-  [...allArtists]
-).slice(0, 10);
-
-const artistRows = topArtists.map(
-  ([artist, count]) =>
-    `   ${fillTo(
-      artist,
-      ` ${count}`,
-      70,
-      '.·'
-    )}`
-);
-
-const [initialArtist, initialCount] =
+const randomEntry =
   allArtists[
     Math.floor(
       Math.random() * allArtists.length
     )
   ];
-
-const randomRow =
-  `   ${fillTo(
-    initialArtist,
-    `${initialCount}`,
-    70,
-    '.·'
-  )}`;
+const randomRow = { href: randomEntry[2], parts: rowParts(randomEntry) };
 ---
 
 <div class="top-artists-header">
@@ -57,11 +37,11 @@ const randomRow =
 </div>
 
 <div class="artist-view" data-mode="TOP10">
-  <pre>{artistRows.join('\n')}</pre>
+  <pre>{artistRows.map(({ href, parts: [text, rest] }) => <Fragment>{'   '}<a href={href} tabindex="0">{text}</a>{rest}{'\n'}</Fragment>)}</pre>
 </div>
 
 <div class="artist-view" data-mode="RANDOM">
-  <pre id="random-artist">{randomRow}</pre>
+  <pre id="random-artist">{'   '}<a href={randomRow.href} tabindex="0">{randomRow.parts[0]}</a>{randomRow.parts[1]}</pre>
 </div>
 
 <pre>{footer}</pre>
@@ -70,40 +50,44 @@ const randomRow =
   let currentView = 'TOP10';
 
   const buttons =
-    document.querySelectorAll('[data-view]');
+    document.querySelectorAll('.top-artists-header [data-view]');
 
   const views =
     document.querySelectorAll('.artist-view');
 
-  function randomRow([artist, count]) {
+  // Same row as the server renders: the name, a dot leader, then the count (cut to fit like fillTo).
+  function leaderAndCount(artist, count) {
     const fill = '.·';
     const width = 70;
+    const right = ' ' + count;
+    const name = width - artist.length - right.length <= 0
+      ? artist.slice(0, width - right.length - 1)
+      : artist;
+    const available = width - name.length - right.length;
 
-    const available =
-      width - artist.length - String(count).length;
-
-    const repeated = fill.repeat(
-      Math.ceil(available / fill.length)
-    );
-
-    return (
-      '   ' +
-      artist +
-      repeated.slice(0, available) + ' ' +
-      count
-    );
+    return [
+      name,
+      fill.repeat(Math.ceil(available / fill.length)).slice(0, available) + right,
+    ];
   }
 
   function chooseRandomArtist() {
-    const artist =
+    const [artist, count, href] =
       allArtists[
         Math.floor(
           Math.random() * allArtists.length
         )
       ];
+    const [name, rest] = leaderAndCount(artist, count);
+
+    // DOM nodes, not HTML, so an odd character in a name can't break the row.
+    const link = document.createElement('a');
+    link.href = href;
+    link.tabIndex = 0;
+    link.textContent = name;
 
     document.getElementById('random-artist')
-      .textContent = randomRow(artist);
+      .replaceChildren('   ', link, rest);
   }
 
   function applyView(view) {

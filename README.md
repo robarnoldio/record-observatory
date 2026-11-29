@@ -140,10 +140,14 @@ filters. Deferred UI work is tracked in [BACKLOG.md](BACKLOG.md).
 Record of the day and Upgrade candidates link each record to its owned copy's
 section on its album page. Records are matched to copies by object identity
 (`copyHrefs()`), because Discogs `release_id` values repeat in the CSV. The
-aggregate widgets (months, years, source/condition, top artists) have no
+aggregate widgets (months, years, source/condition) have no
 single album to link to. The top-labels widget links a label to its page (`/labels/<slug>/`) when it is one of
 the labels in `data/labels.json`, in both the TOP20 list and the RANDOM pick (built with DOM nodes, not HTML);
 other labels stay plain text.
+The top-artists widget counts records per grouped artist through the album pages (`artistCounts()` in
+`src/lib/albums.js`), so credits that `data/artist-groups.json` folds together add up (Frank Zappa and The
+Mothers are one row). Each row links to the artist's `/artists/<slug>/` catalog page when `reference/<slug>.json`
+exists for the artist's display-name slug, and otherwise to the artist's spot on the album index.
 
 Validate with `node --test src/lib/albums.test.js` and `npm run build`.
 

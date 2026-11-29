@@ -102,6 +102,26 @@ export function buildAlbumPages(records, groups = {}) {
     (a.year ?? Infinity) - (b.year ?? Infinity) || a.title.localeCompare(b.title));
 }
 
+// [artist, records, href] per grouped artist for the homepage widget, biggest first (ties by name).
+// Records are counted through the album pages, so every credit that artist-groups.json folds into one
+// artist (Frank Zappa and The Mothers) counts together. An artist with a curated catalog (a
+// `reference/<slug>.json`) links to its /artists/ page; the rest link to their spot on the album index.
+export function artistCounts(albums, referenceSlugs = []) {
+  const references = new Set(referenceSlugs);
+  const artists = new Map();
+  for (const album of albums) {
+    const entry = artists.get(album.artistKey) ?? {
+      artist: album.artist, count: 0,
+      href: references.has(slug(album.artist)) ? `/artists/${slug(album.artist)}/` : `/albums/#artist-${album.artistSlug}`,
+    };
+    entry.count += album.copies.length;
+    artists.set(album.artistKey, entry);
+  }
+  return [...artists.values()]
+    .sort((a, b) => b.count - a.count || a.artist.localeCompare(b.artist))
+    .map(({ artist, count, href }) => [artist, count, href]);
+}
+
 export function latestAcquisitions(albums, limit = 20) {
   return albums.flatMap(album => album.copies.map((copy, copyIndex) => {
     const dateAdded = copy['Date Added']?.trim() ?? '';

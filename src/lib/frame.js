@@ -84,3 +84,11 @@ export function statsFieldRows(lines, frameWidth = FRAME_WIDTH, firstStart = 11,
   });
   return { dotRow, rows };
 }
+
+// fillTo(), split into the left text as shown (cut if the row is too tight) and everything after it,
+// so the left text alone can be a link.
+export function fillParts(left, right, width, fill = '.') {
+  const row = fillTo(left, right, width, fill);
+  const shown = row.startsWith(left) ? left : left.slice(0, width - right.length - 1);
+  return [shown, row.slice(shown.length)];
+}

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { artistInitial, buildAlbumPages, displayArtist, latestAcquisitions, loadAlbumPages } from './albums.js';
+import { artistCounts, artistInitial, buildAlbumPages, displayArtist, latestAcquisitions, loadAlbumPages } from './albums.js';
 import { albumMeta, copyFlags, fitFlags, formatIndicators, isMono, validateSpecialFlags, valueOrUnknown } from './formats.js';
 import { loadLpCollection } from './collection.js';
-import { statsFieldRows } from './frame.js';
+import { fillParts, statsFieldRows } from './frame.js';
 import { headingLine, leaderGap, shorten, shortenUnique } from './text.js';
 import { decadeOf, groupByYear, yearCounts } from './years.js';
 import { albumCompletion, artistOrders, buildCatalog, completionBar } from './catalog.js';
@@ -302,4 +302,33 @@ test('year-view rows: a leader gap justifies the title right, and line 2 is year
   assert.equal(albumMeta({ year: 1980, copies: [{ Released: '1980', Label: 'Deutsche Grammophon, Deutsche Grammophon', Format: 'LP' }] }), '1980 · Deutsche Grammophon');
   assert.equal(albumMeta({ year: null, copies: [{ Label: 'Blue Note' }] }), 'Blue Note');
   assert.equal(albumMeta({ year: 1970, copies: [{ Released: '1970', Format: 'LP' }] }), '1970');
+});
+
+test('artistCounts counts records per grouped artist, so credits folded into one artist add up', () => {
+  const records = [
+    copy('Frank Zappa', 'One'), copy('Frank Zappa', 'Two'), copy('The Mothers', 'Three'),
+    copy('Frank Zappa / The Mothers', 'Four'), copy('Frank Zappa / The Mothers', 'Four'), copy('Solo', 'Five'),
+  ];
+  const albums = buildAlbumPages(records, { 'Frank Zappa': ['Frank Zappa', 'The Mothers', 'Frank Zappa / The Mothers'] });
+  assert.deepEqual(artistCounts(albums).map(([artist, count]) => [artist, count]), [['Frank Zappa', 5], ['Solo', 1]]);
+});
+
+test('artistCounts breaks ties by name and links to the catalog page when one exists', () => {
+  const albums = buildAlbumPages([copy('Zed', 'A'), copy('Abe', 'B'), copy('Abe', 'C'), copy('The Band', 'D'), copy('Grover Washington, Jr.', 'E')]);
+  const rows = artistCounts(albums, ['grover-washington-jr', 'abe']);
+  assert.deepEqual(rows.map(([artist]) => artist), ['Abe', 'Grover Washington, Jr.', 'The Band', 'Zed']);
+  assert.equal(rows[0][2], '/artists/abe/');
+  assert.equal(rows[1][2], '/artists/grover-washington-jr/');
+  assert.equal(rows[2][2], '/albums/#artist-band', 'no catalog: the artist\'s spot on the album index, as the album pages use');
+  assert.equal(rows[3][2], '/albums/#artist-zed');
+});
+
+test('fillParts splits a leader row into the shown left text and the rest', () => {
+  const [text, rest] = fillParts('Miles Davis', ' 67', 70, '.·');
+  assert.equal(text, 'Miles Davis');
+  assert.equal(text + rest, 'Miles Davis' + rest);
+  assert.ok(rest.endsWith(' 67'));
+  const [cut, cutRest] = fillParts('x'.repeat(80), ' 5', 70, '.·');
+  assert.equal(cut.length, 70 - 2 - 1, 'a name that cannot fit is cut like fillTo cuts it');
+  assert.ok(cutRest.endsWith(' 5'));
 });
