@@ -5,5 +5,8 @@
   { "slug": "impulse", "name": "Impulse!", "match": "impulse" },
   { "slug": "verve", "name": "Verve", "match": "^verve( records)?$" },
   { "slug": "deutsche-grammophon", "name": "Deutsche Grammophon", "short": "DG", "match": "^deutsche grammophon( gesellschaft)?$" },
-  { "slug": "command", "name": "Command", "match": "^command( records)?$" }
+  { "slug": "command", "name": "Command", "match": "^command( records)?$" },
+  { "slug": "columbia", "name": "Columbia", "match": "^columbia( records)?$" },
+  { "slug": "capitol", "name": "Capitol", "match": "^capitol( records)?$" },
+  { "slug": "atlantic", "name": "Atlantic", "match": "^atlantic( jazz)?$" }
 ]
