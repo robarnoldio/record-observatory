@@ -146,7 +146,7 @@ the labels in `data/labels.json`, in both the TOP20 list and the RANDOM pick (bu
 other labels stay plain text.
 The top-artists widget counts records per grouped artist through the album pages (`artistCounts()` in
 `src/lib/albums.js`), so credits that `data/artist-groups.json` folds together add up (Frank Zappa and The
-Mothers are one row). Each row links to the artist's `/artists/<slug>/` catalog page when `reference/<slug>.json`
+Mothers are one row; "Various" is left out, as it is not an artist). Each row links to the artist's `/artists/<slug>/` catalog page when `reference/<slug>.json`
 exists for the artist's display-name slug, and otherwise to the artist's spot on the album index.
 
 Validate with `node --test src/lib/albums.test.js` and `npm run build`.

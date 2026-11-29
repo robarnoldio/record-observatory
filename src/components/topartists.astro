@@ -13,7 +13,9 @@ const footer = frameFooter();
 const referenceSlugs = fs.readdirSync(path.resolve('reference'))
   .filter(name => name.endsWith('.json'))
   .map(name => name.replace(/\.json$/, ''));
-const allArtists = artistCounts(loadAlbumPages().albums, referenceSlugs);
+// "Various" is Discogs's bucket for compilations, not an artist, so it stays out of the ranking and the random pick.
+const allArtists = artistCounts(loadAlbumPages().albums, referenceSlugs)
+  .filter(([artist]) => artist !== 'Various');
 
 const rowParts = ([artist, count]) => fillParts(artist, ` ${count}`, 70, '.·');
 
