@@ -31,7 +31,8 @@ function readLpCollection() {
   });
 
   const lpCollection = collection.filter(record =>
-    record.Format?.split(',').some(
+    // Discogs joins some formats with " + " (`3xLP + Box`), so split on both, as formats.js does.
+    record.Format?.split(/[,+]/).some(
       x => /^\d*xLP$|^LP$/.test(x.trim())
     )
   );
