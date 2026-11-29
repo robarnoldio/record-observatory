@@ -111,9 +111,9 @@ whose Format is only `LP, Comp`; an unknown `release_id` fails the build.
 by these pages yet: its existing reference-matching behavior is unchanged, and a
 future album-identity marker convention remains to be defined.
 
-Label pages: `data/labels.json` lists the labels that get a page (slug, display name, and a
-case-insensitive `match` pattern tested against each label string). `/labels/` lists them with
-album counts and `/labels/<slug>/` lists the albums, linked from a `labels:` row under the pickers on
+Label pages: `data/labels.json` lists the labels that get a page (slug, display name, an optional `short` name for
+the `labels:` row, and a case-insensitive `match` pattern tested against each label string). `/labels/` lists them with
+album counts, biggest first, and `/labels/<slug>/` lists the albums, linked from a `labels:` row under the pickers on
 the album index. The Discogs `Label` column repeats itself (`Impulse!, Impulse!`), so labels are split
 on `, ` and deduped (`labelsOf()` in `src/lib/labels.js`). An album is on a label when any label string on
 any owned copy matches, not only the first (`A&M Records, CTI Records` is a CTI pressing), and spelling

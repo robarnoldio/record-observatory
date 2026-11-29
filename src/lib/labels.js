@@ -11,18 +11,19 @@ function compileLabels(labels) {
   if (!Array.isArray(labels) || !labels.length) throw new Error('labels.json must be a non-empty array');
   const slugs = new Set();
   return labels.map(label => {
-    const { slug, name, match } = label ?? {};
+    const { slug, name, short, match } = label ?? {};
     if (typeof slug !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) throw new Error(`Invalid label slug in labels.json: ${slug}`);
     if (typeof name !== 'string' || !name.trim()) throw new Error(`Missing name for label ${slug}`);
     if (slugs.has(slug)) throw new Error(`Duplicate label slug in labels.json: ${slug}`);
+    if (short !== undefined && (typeof short !== 'string' || !short.trim())) throw new Error(`Invalid short name for label ${slug}`);
     slugs.add(slug);
     let pattern;
     try { pattern = new RegExp(match, 'i'); } catch { throw new Error(`Invalid match pattern for label ${slug}: ${match}`); }
-    return { slug, name, pattern };
+    return { slug, name, short: short ?? name, pattern };
   });
 }
 
-// One page per configured label. An album belongs to a label when any label string on any owned
+// One page per configured label (`short` is the name for tight spots like the link row; it defaults to `name`). An album belongs to a label when any label string on any owned
 // copy matches (not just the first: "A&M Records, CTI Records" is a CTI pressing, and the Coltrane
 // reissues list Impulse! before Verve). Albums keep the index's artist/title order within a year;
 // undated albums go last. `also` names the other configured labels the same album is on, so an
@@ -40,7 +41,7 @@ export function buildLabelPages(albums, labels = config) {
       }));
     if (!entries.length) throw new Error(`Label matches no albums: ${label.slug}`);
     return {
-      slug: label.slug, name: label.name, entries,
+      slug: label.slug, name: label.name, short: label.short, entries,
       copyCount: entries.reduce((total, { album }) => total + album.copies.length, 0),
     };
   });

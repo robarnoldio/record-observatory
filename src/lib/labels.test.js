@@ -47,6 +47,13 @@ test('albums sort by year, keep the incoming order within a year, and undated go
   assert.deepEqual(albums.map(a => a.title), ['b-1975', 'none', 'a-1975', 'old'], 'input is not reordered');
 });
 
+test('short defaults to the name and must be a non-empty string when given', () => {
+  const albums = [album('Wave', 1967, 'CTI Records')];
+  assert.equal(buildLabelPages(albums, [cti])[0].short, 'CTI');
+  assert.equal(buildLabelPages(albums, [{ ...cti, name: 'CTI Records', short: 'CTI' }])[0].short, 'CTI');
+  assert.throws(() => buildLabelPages(albums, [{ ...cti, short: ' ' }]), /Invalid short name/);
+});
+
 test('a bad label config fails loudly', () => {
   const albums = [album('Wave', 1967, 'CTI Records')];
   assert.throws(() => buildLabelPages(albums, []), /non-empty/);

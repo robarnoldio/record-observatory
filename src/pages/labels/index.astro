@@ -5,7 +5,8 @@ import { SLOT, leaderGap } from '../../lib/text.js';
 import AlbumTextLayout from '../../components/albumtextlayout.astro';
 import AlbumTextDivider from '../../components/albumtextdivider.astro';
 
-const labels = buildLabelPages(loadAlbumPages().albums);
+// Biggest first; labels with the same count keep their order in labels.json.
+const labels = buildLabelPages(loadAlbumPages().albums).sort((a, b) => b.entries.length - a.entries.length);
 const count = label => `${label.entries.length} ${label.entries.length === 1 ? 'album' : 'albums'}`;
 ---
 <AlbumTextLayout title="Labels" dashboardTypography>
