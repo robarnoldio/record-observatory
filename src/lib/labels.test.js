@@ -66,15 +66,15 @@ test('a bad label config fails loudly', () => {
 
 test('labelCounts splits and dedupes labels so a record counts once per label', () => {
   const records = [{ Label: 'Columbia, Columbia' }, { Label: 'Columbia' }, { Label: 'A&M Records, CTI Records' }, { Label: '' }];
-  assert.deepEqual(labelCounts(records, [cti]), [['Columbia', 2], ['A&M Records', 1], ['CTI Records', 1]]);
+  assert.deepEqual(labelCounts(records, [cti]), [['Columbia', 2, null], ['A&M Records', 1, null], ['CTI Records', 1, 'cti']]);
 });
 
 test('labelCounts folds spelling variants of a configured label into the most common one', () => {
   const records = [{ Label: 'Impulse!' }, { Label: 'Impulse!, Impulse!' }, { Label: 'ABC Impulse!' }, { Label: 'MCA Records, MCA Impulse!, Impulse!' }];
-  assert.deepEqual(labelCounts(records, [impulse]), [['Impulse!', 4], ['MCA Records', 1]]);
+  assert.deepEqual(labelCounts(records, [impulse]), [['Impulse!', 4, 'impulse'], ['MCA Records', 1, null]]);
 });
 
 test('labelCounts leaves a configured label with one spelling as written, and breaks ties by name', () => {
   const records = [{ Label: 'Verve Records' }, { Label: 'Atlantic' }, { Label: 'Capitol Records' }];
-  assert.deepEqual(labelCounts(records, [verve]), [['Atlantic', 1], ['Capitol Records', 1], ['Verve Records', 1]]);
+  assert.deepEqual(labelCounts(records, [verve]), [['Atlantic', 1, null], ['Capitol Records', 1, null], ['Verve Records', 1, 'verve']]);
 });

@@ -47,7 +47,8 @@ export function buildLabelPages(albums, labels = config) {
   });
 }
 
-// Records per label for the homepage widget, biggest first (ties alphabetical). Each record counts
+// [label, records, slug] for the homepage widget, biggest first (ties alphabetical). `slug` is the
+// configured label page the row belongs to, or null when the label has no page. Each record counts
 // once under each of its distinct labels, so the counts add up to more than the record total. Spelling
 // variants of a configured label (`Impulse!`, `ABC Impulse!`, `MCA Impulse!`) fold into the spelling
 // the collection uses most; a label with a single spelling keeps it ("CTI Records" stays as written).
@@ -56,10 +57,14 @@ export function labelCounts(records, labels = config) {
   const seen = new Map();
   for (const record of records) for (const label of labelsOf(record)) seen.set(label, (seen.get(label) ?? 0) + 1);
   const canonical = new Map();
-  for (const { pattern } of compiled) {
+  const slugs = new Map();
+  for (const { slug, pattern } of compiled) {
     const group = [...seen].filter(([label]) => pattern.test(label))
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    for (const [label] of group) if (!canonical.has(label)) canonical.set(label, group[0][0]);
+    for (const [label] of group) if (!canonical.has(label)) {
+      canonical.set(label, group[0][0]);
+      slugs.set(group[0][0], slug);
+    }
   }
   const counts = new Map();
   for (const record of records) {
@@ -67,5 +72,6 @@ export function labelCounts(records, labels = config) {
       counts.set(label, (counts.get(label) ?? 0) + 1);
     }
   }
-  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return [...counts].map(([label, count]) => [label, count, slugs.get(label) ?? null])
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }

@@ -3,7 +3,7 @@
 Follow-up requests (completed items checked):
 
 - [x] Add album-page links to record-level dashboard components. Record of the day and Upgrade candidates now link to the owned copy's album page (`#copy-N`), like latest acquisitions.
-- [ ] Decide whether aggregate dashboard widgets (labels, months, years, source/condition, top artists) should link anywhere, e.g. a filtered album index.
+- [~] Decide whether aggregate dashboard widgets (labels, months, years, source/condition, top artists) should link anywhere, e.g. a filtered album index. Done for top labels: rows for the configured labels link to their `/labels/<slug>/` pages (TOP20 and RANDOM). Still open for months, years, source/condition and top artists.
 - [x] Add an alphabet picker for easier navigation on the all-albums index. A QWERTY-shaped picker hides artist groups whose initial doesn't match the bracketed letter; none is selected by default, and clicking the selected letter clears it.
 - [x] Match new widget and page text sizes to the existing dashboard. Latest acquisitions, shared navigation, album index, and album details now use browser-default monospace sizing and normal line spacing.
 - [x] Year picker on the album index: a two-tier decade/year selector beside the QWERTY picker that regroups the list by year (README has the details).

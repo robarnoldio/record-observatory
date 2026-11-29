@@ -12,30 +12,29 @@ const allLabels = labelCounts(collection);
 
 const topLabels = allLabels.slice(0, 20);
 
-const labelRows = topLabels.map(
-  ([label, count]) =>
-    `   ${fillTo(
-      label,
-      ` ${count}`,
-      70,
-      '.·'
-    )}`
-);
+// A row is the label, a dot leader and the count. Split it so the label alone can be the link
+// (a label only links when the row shows it whole, which fillTo does for every label we have).
+function rowParts(label, count) {
+  const row = fillTo(label, ` ${count}`, 70, '.·');
+  return row.startsWith(label) ? [label, row.slice(label.length)] : [row, ''];
+}
 
-const [initialLabel, initialCount] =
+const labelRows = topLabels.map(([label, count, slug]) => ({
+  slug,
+  parts: rowParts(label, count),
+}));
+
+const [initialLabel, initialCount, initialSlug] =
   allLabels[
     Math.floor(
       Math.random() * allLabels.length
     )
   ];
 
-const randomRow =
-  `   ${fillTo(
-    initialLabel,
-    ` ${initialCount}`,
-    70,
-    '.·'
-  )}`;
+const randomRow = {
+  slug: initialSlug,
+  parts: rowParts(initialLabel, initialCount),
+};
 ---
 <div class="top-labels-header">
   ╔══ {collection.length} records by label ══
@@ -46,11 +45,11 @@ const randomRow =
 </div>
 
 <div class="label-view" data-mode="TOP20">
-  <pre>{labelRows.join('\n')}</pre>
+  <pre>{labelRows.map(({ slug, parts: [text, rest] }) => <Fragment>{'   '}{slug ? <a href={`/labels/${slug}/`} tabindex="0">{text}</a> : text}{rest}{'\n'}</Fragment>)}</pre>
 </div>
 
 <div class="label-view" data-mode="RANDOM">
-  <pre id="random-label">{randomRow}</pre>
+  <pre id="random-label">{'   '}{randomRow.slug ? <a href={`/labels/${randomRow.slug}/`} tabindex="0">{randomRow.parts[0]}</a> : randomRow.parts[0]}{randomRow.parts[1]}</pre>
 </div>
 
 <pre>{footer}</pre>
@@ -65,7 +64,8 @@ const buttons =
 const views =
   document.querySelectorAll('.label-view');
 
-function formatLabelRow(label, count) {
+// The leader and count that follow the label, matching the server-rendered rows.
+function leaderAndCount(label, count) {
   const fill = '.·';
   const width = 70;
 
@@ -76,31 +76,37 @@ function formatLabelRow(label, count) {
 
   const repeated = fill.repeat(
     Math.ceil(
-      available / fill.length
+      Math.max(available, 0) / fill.length
     )
   );
 
-  return (
-    '   ' +
-    label +
-    repeated.slice(0, available) + 
-    ' ' + 
-    count
-  );
+  return repeated.slice(0, available) + ' ' + count;
 }
 
 function chooseRandomLabel() {
-  const [label, count] =
+  const [label, count, slug] =
     allLabels[
       Math.floor(
         Math.random() * allLabels.length
       )
     ];
 
+  // Build nodes (not HTML) so a label with odd characters can't break the row; configured labels link.
+  let name = document.createTextNode(label);
+  if (slug) {
+    name = document.createElement('a');
+    name.href = '/labels/' + slug + '/';
+    name.tabIndex = 0;
+    name.textContent = label;
+  }
+
   document.getElementById(
     'random-label'
-  ).textContent =
-    formatLabelRow(label, count);
+  ).replaceChildren(
+    '   ',
+    name,
+    leaderAndCount(label, count)
+  );
 }
 
 function applyView(view) {
