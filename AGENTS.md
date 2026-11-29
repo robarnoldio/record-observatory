@@ -27,7 +27,14 @@ through the symlink replaces this file.
   unresolved URL collisions.
 - `data/special-flags.json`: hand-written album-page flags keyed by Discogs `release_id`, for things
   the CSV can't say. An unknown `release_id` fails the build.
+- `data/labels.json`: the labels that get a page under `/labels/` (slug, display name, optional
+  `short` name, case-insensitive `match` pattern). A malformed entry or a label that matches no
+  albums fails the build.
 - `reference/*.json`: curated artist catalogs that drive the artists pages and completeness bars.
+  The filename is the artist's URL and display name (`/artists/<slug>/`), so name it with the slug of
+  the artist's display name on the album pages (`antonio-carlos-jobim.json`, not `jobim.json`). The
+  top-artists widget links an artist to its catalog only when those slugs match; otherwise it falls
+  back to the artist's entry on the album index, silently.
 
 The CSV is not clean. `release_id` is not unique (about 20 repeats), so match records to album
 copies by object identity (`hrefs` from `loadAlbumPages()`), never by `release_id`.
@@ -35,8 +42,9 @@ copies by object identity (`hrefs` from `loadAlbumPages()`), never by `release_i
 
 ## Code layout
 
-- Shared rules live in `src/lib/`, not in components: `albums.js` (grouping, URLs, copy links),
-  `collection.js` (`isUpgradeCandidate`), `formats.js` (`copyFlags`, `isMono`), `catalog.js`
+- Shared rules live in `src/lib/`, not in components: `albums.js` (grouping, URLs, copy links,
+  `artistCounts`), `labels.js` (label pages, `labelCounts`), `collection.js` (`isUpgradeCandidate`),
+  `formats.js` (`copyFlags`, `isMono`), `catalog.js`
   (artist completeness, bars and the artist-index orderings), `text.js` (`shorten`, `shortenUnique`,
   `headingLine`), `frame.js` (frame helpers).
 - `src/layouts/Shell.astro` is the page shell for every page with the main nav (head, viewport,
