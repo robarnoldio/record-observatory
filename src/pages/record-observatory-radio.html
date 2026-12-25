@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Record OBservatory Radio</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#15191b;color:#f3f3ed}body{margin:0;padding:24px}.radio{max-width:520px;margin:auto;padding:24px;border:1px solid #4c5b54;border-radius:16px;background:#202927}.eyebrow{color:#b6d0bd;font-size:.8rem;letter-spacing:.15em;text-transform:uppercase}.title{font-size:1.6rem;font-weight:700;margin:12px 0}.artist{font-size:1.15rem}.album{color:#c4cec7;font-style:italic;margin-top:5px}.row{display:flex;align-items:center;gap:14px;margin-top:22px;flex-wrap:wrap}button{background:#c7e7b5;color:#152219;border:0;border-radius:30px;padding:12px 22px;font-weight:700;cursor:pointer}button:focus-visible{outline:3px solid white;outline-offset:3px}.status{color:#b6c5bb;font-size:.85rem}small{display:block;margin-top:22px;color:#a7b8ae}a{color:#c7e7b5}
+</style></head><body><section class="radio" aria-label="Record OBservatory Radio"><div class="eyebrow">● Record OBservatory Radio [ROB]</div><div class="title" id="track">Loading track information…</div><div class="artist" id="artist"></div><div class="album" id="album"></div><div class="row"><button id="play" type="button">▶ Listen live</button><span class="status" id="status" role="status">Checking stream…</span></div><small>Genre: Herbaceous · <a href="https://obs.robarnold.io/">Record Observatory</a></small><audio id="audio" preload="none" src="https://wtf.robarnold.dev/"></audio></section>
+<script>
+(()=>{
+'use strict';
+const URL='https://wtf.robarnold.dev/';
+const track=document.getElementById('track'),artist=document.getElementById('artist'),album=document.getElementById('album'),status=document.getElementById('status'),button=document.getElementById('play'),audio=document.getElementById('audio');
+let active=true,controller=null,timer=null,sequence=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function showTitle(raw){
+ if(!raw)return;
+ const parts=raw.split(' - ');
+ if(parts.length>=3){album.textContent=parts.shift();artist.textContent=parts.shift();track.textContent=parts.join(' - ')}
+ else{track.textContent=raw;artist.textContent='';album.textContent=''}
+}
+async function getMetadata(signal){
+ const response=await fetch(URL,{headers:{'Icy-MetaData':'1'},signal,cache:'no-store'});
+ if(!response.ok)throw Error('HTTP '+response.status);
+ const interval=Number(response.headers.get('icy-metaint'));
+ if(!Number.isSafeInteger(interval)||interval<1||interval>1048576)throw Error('ICY interval unavailable');
+ if(!response.body)throw Error('Streaming response unavailable');
+ const reader=response.body.getReader();
+ let buffered=new Uint8Array(0),offset=0;
+ async function take(n){
+  const out=new Uint8Array(n);let written=0;
+  while(written<n){
+   if(offset>=buffered.length){const chunk=await reader.read();if(chunk.done)throw Error('Stream ended');buffered=chunk.value;offset=0;}
+   const size=Math.min(n-written,buffered.length-offset);
+   out.set(buffered.subarray(offset,offset+size),written);offset+=size;written+=size;
+  }
+  return out;
+ }
+ try{
+  // An empty first block is possible. Check up to five consecutive intervals.
+  for(let i=0;i<5;i++){
+   await take(interval);
+   const length=(await take(1))[0]*16;
+   if(length===0)continue;
+   const bytes=await take(length);
+   const text=new TextDecoder('utf-8').decode(bytes).replace(/\0+$/g,'');
+   const match=text.match(/(?:^|;)StreamTitle='((?:\\'|[^'])*)';/);
+   if(match&&match[1])return match[1].replace(/\\'/g,"'");
+  }
+  throw Error('No track title in metadata');
+ }finally{await reader.cancel().catch(()=>{});}
+}
+async function refresh(){
+ if(!active)return;
+ const id=++sequence;
+ controller=new AbortController();
+ const timeout=setTimeout(()=>controller?.abort(),8000);
+ try{
+  const title=await getMetadata(controller.signal);
+  if(active&&id===sequence){showTitle(title);status.textContent=audio.paused?'Stream online':'Playing live';}
+ }catch(err){
+  if(active&&id===sequence){status.textContent='Metadata unavailable; retrying';if(track.textContent==='Loading track information…')track.textContent='Track information unavailable';console.warn('Radio metadata:',err);}
+ }finally{
+  clearTimeout(timeout);
+  if(active&&id===sequence)timer=setTimeout(refresh,10000);
+ }
+}
+button.addEventListener('click',async()=>{
+ if(!audio.paused){audio.pause();return;}
+ status.textContent='Connecting audio…';
+ try{await audio.play()}catch(err){status.textContent='Playback failed';console.warn('Radio playback:',err)}
+});
+audio.addEventListener('play',()=>{button.textContent='Ⅱ Pause';status.textContent='Playing live'});
+audio.addEventListener('pause',()=>{button.textContent='▶ Listen live';status.textContent='Paused'});
+audio.addEventListener('error',()=>{status.textContent='Audio stream unavailable'});
+window.addEventListener('pagehide',()=>{active=false;clearTimeout(timer);controller?.abort();audio.pause()});
+refresh();
+})();
+</script></body></html>
