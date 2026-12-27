@@ -1,30 +1,40 @@
-# Cloudflare Worker: CORS for Now Playing Widget
+# Now Streaming: Cloudflare Worker and Widget
 
 ## Purpose
 
-The Record Observatory Now Playing widget consumes a live MP3 stream with embedded ICY metadata from an MPD server running under moOde.
+The Record Observatory Now Playing widget plays a live MP3 stream from an MPD server running under
+moOde and shows what is playing, with the album cover.
 
-The stream is publicly accessible through Cloudflare Tunnel, but browser JavaScript requires additional CORS support.
+The stream is published through Cloudflare Tunnel. A Cloudflare Worker in front of it adds CORS
+and also serves what is playing and its cover, looked up on moOde's web UI over a second tunnel
+hostname that only the Worker can reach (Cloudflare Access). Nothing on moOde or MPD is modified.
 
-A Cloudflare Worker handles these requirements without modifying the MPD streaming implementation.
+The widget first read titles from the stream's ICY metadata (still described below). It now polls
+the Worker's `/now.json`, because a paused MPD keeps streaming silence with the title still in it.
 
 ## Architecture
 
 | Component | Address / Role |
 |---|---|
-| MPD / moOde | `http://radio.local:8000/` |
-| Cloudflare Tunnel | Publishes the MPD stream |
-| Public stream | `https://wtf.robarnold.dev/` |
-| Cloudflare Worker | Handles CORS and preflight requests |
+| MPD / moOde (playa) | stream on port 8000, web UI on port 80 |
+| Cloudflare Tunnel | Publishes both: the stream and the moOde web UI |
+| Public stream | `https://jazz.robarnold.dev/` (Worker: stream, `/now.json`, `/cover`) |
+| moOde web UI | `https://jazz-moode.robarnold.dev` (behind Access; only the Worker gets in) |
+| Cloudflare Worker | CORS, `/now.json` and `/cover` |
 | Record Observatory | `https://obs.robarnold.io` |
+| Earlier test stream | `https://wtf.robarnold.dev/` (radio.local, always playing; stream and CORS only) |
 
 ## Worker Responsibilities
 
-The Worker provides three essential functions:
+The Worker provides:
 
-1. **CORS preflight:** Responds to `OPTIONS` requests so browsers can send the non-standard `Icy-MetaData` header.
-2. **Response headers:** Adds the required CORS headers to streaming responses.
-3. **Streaming passthrough:** Preserves the MP3 audio and embedded ICY metadata without buffering or modifying the stream.
+1. **Streaming passthrough:** Preserves the MP3 audio and embedded ICY metadata without buffering or modifying the stream. `<audio>` needs no CORS.
+2. **CORS for scripts:** Answers `OPTIONS` preflights (for the non-standard `Icy-MetaData` header) and adds CORS headers to stream responses, so a script can read the ICY metadata. The widget no longer does, but the support is kept.
+3. **`/now.json`:** moOde's current song, trimmed to `{state, artist, album, title, track, date, remaining}`. No file or cover paths. `{"state":"offline"}` with a 503 when moOde can't be reached. Plain GET, so no preflight; the allowed origin is echoed.
+4. **`/cover`:** the current song's cover image, `Cache-Control: public, max-age=86400`. 404 when there is none (moOde redirects to its default cover, which the Worker treats as none).
+
+Every request to the hostname, including each `/now.json` poll and `/cover`, is one Worker request
+(free plan: 100,000/day). The Worker's calls to moOde are subrequests and don't count.
 
 ### CORS Headers
 
@@ -87,6 +97,41 @@ Observed MPD behavior the widget relies on:
   is sent as-is, so the title ends at the `';` before the next field (or the end of the block), not
   at the first `'`.
 
+## moOde Origin and Access
+
+moOde's `/command/?cmd=get_currentsong` returns the current song as JSON (`file`, `artist`, `album`,
+`title`, `coverurl`, `state`, `elapsed`, `duration`, …), and `coverurl` is
+`/coverart.php/<url-encoded file path>`, which returns the image. `/command/` also controls
+playback and volume, and moOde's UI includes system settings, so the web UI must never be public.
+
+- **Tunnel:** public hostname `jazz-moode.robarnold.dev` → HTTP → playa port 80.
+- **Access:** a self-hosted application for `jazz-moode.robarnold.dev` (whole host), with one policy:
+  Action **Service Auth**, Include **Service Token** `jazz-cover-worker`. No login methods.
+- **Worker variables:** `MOODE_ORIGIN` (text, `https://jazz-moode.robarnold.dev`, no trailing slash),
+  `ACCESS_CLIENT_ID` and `ACCESS_CLIENT_SECRET` (secrets, from the service token).
+- **Service token expiry:** when it expires, `/now.json` reports `offline` and the widget stays
+  hidden. The account's Zero Trust plan may not allow creating a new token, so check before it does.
+
+**Always check it is locked:** without a token the hostname must answer 403 (401 with a wrong
+token). During setup the Access application was filled in but never added, and moOde was public
+while the Worker worked normally, so the Worker working proves nothing about Access.
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' 'https://jazz-moode.robarnold.dev/command/?cmd=get_currentsong'  # 403
+curl -sS -H 'Origin: https://obs.robarnold.io' https://jazz.robarnold.dev/now.json                     # state, track
+curl -sS -o /tmp/c.jpg -w '%{http_code} %{content_type}\n' https://jazz.robarnold.dev/cover             # 200 image/jpeg
+```
+
+Observed MPD/moOde behavior:
+
+- **Paused:** MPD keeps streaming at full bitrate (320 kbps of digital silence, −91 dB) with the
+  current title in the ICY metadata, so the stream can't tell playing from paused. Only moOde's
+  `state` can.
+- **Stopped:** moOde's UI has no stop button; MPD stops when the queue runs out with repeat off.
+  The widget treats anything but `play` as not live.
+- **No cover:** `coverart.php` for a file without art redirects (302) to
+  `/images/default-album-cover.jpg`. Covers seen so far are JPEGs around 1000×1000.
+
 ## Verification
 
 The public endpoint was tested using:
@@ -140,21 +185,26 @@ still live: check the Worker's Deployments tab for a failed deploy.
 
 The prototype is `public/record-observatory-radio.html`.
 
-- **Polling:** each poll opens the stream, reads up to the first `StreamTitle` (about 8 KB), and
-  disconnects. Every poll is a Worker request (free plan: 100,000/day), so the interval is 15 s
-  while playing (fresh lock-screen titles) and 2 minutes otherwise: an idle visible tab costs 720
-  requests a day instead of 5,760. Pressing Play brings the next poll forward. Failed polls double
-  the interval, up to 5 minutes. Background tabs don't poll unless audio is playing (a locked
-  iPhone counts as a background page).
-- **Presence:** the widget starts hidden and is shown only while polls succeed. A failed poll hides
-  it again unless audio is playing.
+- **Polling:** each poll is a GET of `/now.json` (a few hundred bytes). Every poll is a Worker
+  request, so the interval is 15 s while playing (fresh lock-screen titles) and 2 minutes otherwise:
+  an idle visible tab costs 720 requests a day instead of 5,760. Pressing Play brings the next poll
+  forward. Failed polls double the interval, up to 5 minutes. Background tabs don't poll unless
+  audio is playing (a locked iPhone counts as a background page).
+- **Presence:** the widget starts hidden and is shown only while `state` is `play`. Pause, stop and
+  `offline` hide it; if the listener was playing, the audio stops too (it would only be silence). A
+  failed request hides it unless audio is playing.
+- **Cover:** on each new track the widget loads `/cover?t=<artist, album, title>`. The Worker serves
+  whatever is current; `?t=` gives each track its own URL so the browser caches covers per track. A
+  404 leaves the image hidden. The cover is one Worker request per track per viewer.
 - **Playback:** a separate `<audio>` connection, created on Play. Stop (not pause) removes the
   source, so playing again rejoins the live feed instead of a stale buffer. Media keys or the OS
   pausing count as Stop; `error`, `stalled` and `ended` reset the button.
-- **Media Session:** title, artist and album go to `navigator.mediaSession` on the audio `playing`
-  event (iOS ignores metadata set before playback starts) and on every poll. Play, pause and stop
-  handlers are set; seek and skip are disabled. There is no artwork: the stream carries no cover
-  and iOS won't use an SVG.
+- **Media Session:** title, artist, album and (once loaded) the cover go to
+  `navigator.mediaSession` on the audio `playing` event (iOS ignores metadata set before playback
+  starts), on each new track and when the cover loads. Play, pause and stop handlers are set; seek
+  and skip are disabled.
+- **Lag:** moOde's state runs a few seconds ahead of the audio, so titles and covers can change
+  slightly before the music does.
 - **Private Browsing:** Safari (macOS and iOS) sends empty Now Playing details from private tabs,
   including the fallback page title, while the audio still plays. WebKit returns early for
   ephemeral sessions in `MediaElementSession::computeNowPlayingInfo`, before Media Session
@@ -168,11 +218,19 @@ const ALLOWED_ORIGINS = new Set([
   "http://127.0.0.1:4321",
 ]);
 
+const allowOrigin = request => {
+  const origin = request.headers.get("Origin");
+  return ALLOWED_ORIGINS.has(origin) ? { "Access-Control-Allow-Origin": origin } : {};
+};
+
 export default {
-  async fetch(request) {
-    const origin = request.headers.get("Origin");
-    const corsHeaders = ALLOWED_ORIGINS.has(origin) ? {
-      "Access-Control-Allow-Origin": origin,
+  async fetch(request, env) {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/now.json") return now(request, env);
+    if (pathname === "/cover") return cover(request, env);
+
+    const corsHeaders = ALLOWED_ORIGINS.has(request.headers.get("Origin")) ? {
+      ...allowOrigin(request),
       "Access-Control-Allow-Methods": "GET, OPTIONS",
       "Access-Control-Allow-Headers": "Icy-MetaData",
       "Access-Control-Expose-Headers": "icy-metaint",
@@ -183,7 +241,7 @@ export default {
       return new Response(null, { status: 204, headers: { ...corsHeaders, "Vary": "Origin" } });
     }
 
-    // Pass normal requests to the existing Tunnel.
+    // Pass normal requests (the audio stream) to the existing Tunnel.
     const response = await fetch(request);
     const headers = new Headers(response.headers);
     for (const [key, value] of Object.entries(corsHeaders)) headers.set(key, value);
@@ -196,6 +254,62 @@ export default {
     });
   }
 };
+
+// moOde behind Cloudflare Access. redirect: "manual" so an Access login
+// redirect (bad token) or moOde's default cover counts as a failure.
+const moode = (env, path) => fetch(env.MOODE_ORIGIN + path, {
+  headers: {
+    "CF-Access-Client-Id": env.ACCESS_CLIENT_ID,
+    "CF-Access-Client-Secret": env.ACCESS_CLIENT_SECRET,
+  },
+  redirect: "manual",
+});
+
+async function currentSong(env) {
+  const response = await moode(env, "/command/?cmd=get_currentsong");
+  if (!response.ok) throw Error("moOde " + response.status);
+  return response.json();
+}
+
+// What's playing, without the library layout: no file path, no cover path.
+// The paused stream keeps sending silence, so state is the only reliable signal.
+async function now(request, env) {
+  const headers = { ...allowOrigin(request), "Vary": "Origin", "Cache-Control": "no-store",
+                    "Content-Type": "application/json" };
+  try {
+    const song = await currentSong(env);
+    const remaining = Number(song.duration) - Number(song.elapsed);
+    return new Response(JSON.stringify({
+      state: song.state,                       // "play" | "pause" | "stop"
+      artist: song.artist || "",
+      album: song.album || "",
+      title: song.title || "",
+      track: song.track || "",
+      date: song.date || "",
+      remaining: Number.isFinite(remaining) && remaining > 0 ? Math.round(remaining) : null,
+    }), { headers });
+  } catch {
+    return new Response(JSON.stringify({ state: "offline" }), { status: 503, headers });
+  }
+}
+
+// The current track's cover. Only the image leaves the Worker.
+async function cover(request, env) {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405 });
+  const none = () => new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  try {
+    const { coverurl } = await currentSong(env);
+    if (typeof coverurl !== "string" || !coverurl.startsWith("/coverart.php/")) return none();
+    const image = await moode(env, coverurl);
+    const type = image.headers.get("Content-Type") || "";
+    if (image.status !== 200 || !type.startsWith("image/")) return none();
+    return new Response(request.method === "HEAD" ? null : image.body, {
+      headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400" },
+    });
+  } catch {
+    return none();
+  }
+}
 ```
 
 ## Status
@@ -207,4 +321,10 @@ The public stream successfully delivers MP3 audio, station metadata, and embedde
 **Updated December 27, 2026:** multi-origin Worker deployed (production plus the `astro dev`
 origins), verified from `http://localhost:4321`. Widget polling, presence, stop/rejoin and Media
 Session details verified on iOS Safari in a normal tab, including reconnecting from the lock screen.
+
+**Updated December 27, 2026 (later):** `jazz.robarnold.dev` Worker with `/now.json` and `/cover`
+deployed; moOde web UI on `jazz-moode.robarnold.dev` behind Access (403 without the token, 401 with
+a wrong one). `/now.json` matched playa while paused; `/cover` returned the current JPEG. Widget
+switched to `jazz.robarnold.dev` and `/now.json`, with cover art; tested in Node against the live
+Worker, not yet on a device.
 

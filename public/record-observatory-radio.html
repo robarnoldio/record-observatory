@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Record OBservatory Radio</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#15191b;color:#f3f3ed}body{margin:0;padding:24px}.radio{max-width:520px;margin:auto;padding:24px;border:1px solid #4c5b54;border-radius:16px;background:#202927}.radio[hidden]{display:none}.eyebrow{color:#b6d0bd;font-size:.8rem;letter-spacing:.15em;text-transform:uppercase}.title{font-size:1.6rem;font-weight:700;margin:12px 0}.artist{font-size:1.15rem}.album{color:#c4cec7;font-style:italic;margin-top:5px}.row{display:flex;align-items:center;gap:14px;margin-top:22px;flex-wrap:wrap}button{background:#c7e7b5;color:#152219;border:0;border-radius:30px;padding:12px 22px;font-weight:700;cursor:pointer}button:focus-visible{outline:3px solid white;outline-offset:3px}.status{color:#b6c5bb;font-size:.85rem}small{display:block;margin-top:22px;color:#a7b8ae}a{color:#c7e7b5}
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#15191b;color:#f3f3ed}body{margin:0;padding:24px}.radio{max-width:520px;margin:auto;padding:24px;border:1px solid #4c5b54;border-radius:16px;background:#202927}.radio[hidden]{display:none}.eyebrow{color:#b6d0bd;font-size:.8rem;letter-spacing:.15em;text-transform:uppercase}.head{display:flex;gap:16px;align-items:flex-start;margin-top:12px}.cover{width:96px;height:96px;border-radius:8px;object-fit:cover;flex:none}.cover[hidden]{display:none}.title{font-size:1.6rem;font-weight:700;margin:0 0 8px}.artist{font-size:1.15rem}.album{color:#c4cec7;font-style:italic;margin-top:5px}.row{display:flex;align-items:center;gap:14px;margin-top:22px;flex-wrap:wrap}button{background:#c7e7b5;color:#152219;border:0;border-radius:30px;padding:12px 22px;font-weight:700;cursor:pointer}button:focus-visible{outline:3px solid white;outline-offset:3px}.status{color:#b6c5bb;font-size:.85rem}small{display:block;margin-top:22px;color:#a7b8ae}a{color:#c7e7b5}
 </style></head><body>
-<!-- Hidden until a poll confirms the stream is up; hidden again when it goes away. -->
+<!-- Hidden unless moOde reports it is playing. -->
 <section class="radio" id="radio" aria-label="Record OBservatory Radio" hidden>
 <div class="eyebrow">● Record OBservatory Radio [ROB]</div>
-<div class="title" id="track"></div><div class="artist" id="artist"></div><div class="album" id="album"></div>
+<div class="head"><img class="cover" id="cover" alt="" width="96" height="96" hidden>
+<div><div class="title" id="track"></div><div class="artist" id="artist"></div><div class="album" id="album"></div></div></div>
 <div class="row"><button id="play" type="button" aria-pressed="false">▶ Listen live</button><span class="status" id="status" role="status"></span></div>
 <small>Genre: Herbaceous · <a href="https://obs.robarnold.io/">Record Observatory</a></small>
 <audio id="audio" preload="none"></audio>
@@ -14,39 +15,54 @@
 <script>
 (() => {
 'use strict';
-const STREAM = 'https://wtf.robarnold.dev/';
+const STREAM = 'https://jazz.robarnold.dev/';
+// The Worker in front of the stream also serves, from moOde's current song:
+// what is playing (state, artist, album, title) and its cover. Polling these
+// instead of the stream matters because a paused MPD keeps streaming silence
+// with the title still in it, so only moOde's state says whether it's live.
+const NOW = new URL('now.json', STREAM).href;
+const COVER = new URL('cover', STREAM).href;
 // Every poll is a Worker request (free plan: 100k/day), so only poll often
 // while someone is listening: an idle tab costs 720 requests a day, not 5,760.
 const POLL_PLAYING_MS = 15000; // while playing: lock-screen titles stay fresh
 const POLL_IDLE_MS = 120000;   // otherwise: presence and a roughly current title
 const MAX_BACKOFF_MS = 300000; // failed polls double the interval, up to 5 min
 const pollInterval = () => playing ? POLL_PLAYING_MS : POLL_IDLE_MS;
-const POLL_TIMEOUT_MS = 10000; // give up on a poll that hasn't delivered its first block
-const MAX_BLOCKS = 4;          // blocks to read looking for a title before settling for none
+const POLL_TIMEOUT_MS = 10000;
 
 const $ = id => document.getElementById(id);
-const radio = $('radio'), track = $('track'), artist = $('artist'), album = $('album');
+const radio = $('radio'), track = $('track'), artist = $('artist'), album = $('album'), cover = $('cover');
 const status = $('status'), button = $('play'), audio = $('audio');
 
 let timer = null, controller = null, failures = 0, playing = false;
-const decoder = new TextDecoder('utf-8');
+let current = '', coverSrc = '';
 
-// MPD joins whichever of album, artist and title are tagged with " - ", so the
-// split is only unambiguous with exactly three parts. Anything else is shown
-// whole as the title rather than guessed into the wrong fields.
-function showTitle(raw) {
-  const parts = raw.split(' - ');
-  if (parts.length === 3) {
-    [album.textContent, artist.textContent, track.textContent] = parts;
-  } else {
-    track.textContent = raw; artist.textContent = ''; album.textContent = '';
-  }
+function show(now) {
+  const key = [now.artist, now.album, now.title].join('\n');
+  if (key === current) return;
+  current = key;
+  track.textContent = now.title || 'Untitled';
+  artist.textContent = now.artist || '';
+  album.textContent = now.album || '';
+  // The Worker serves whatever is playing; ?t= gives each track its own URL,
+  // so the browser caches covers per track and refetches when it changes.
+  // No cover (404) just leaves the image hidden.
+  coverSrc = '';
+  cover.hidden = true;
+  cover.src = COVER + '?t=' + encodeURIComponent(key);
   updateSession();
 }
+cover.addEventListener('load', () => { coverSrc = cover.currentSrc; cover.hidden = false; updateSession(); });
+cover.addEventListener('error', () => { coverSrc = ''; cover.hidden = true; });
 
-// Media Session: track details on the iOS lock screen, Control Center,
-// AirPods/CarPlay, Android notifications and desktop media keys.
-// No artwork: the stream carries no cover and iOS won't use an SVG.
+function vanish() {
+  radio.hidden = true;
+  if (session) { session.metadata = null; session.playbackState = 'none'; }
+}
+
+// Media Session: track details and cover on the iOS lock screen, Control
+// Center, AirPods/CarPlay, Android notifications and desktop media keys.
+// Safari leaves these blank in Private Browsing, whatever the page sets.
 const session = 'mediaSession' in navigator ? navigator.mediaSession : null;
 function updateSession() {
   if (!session || !playing) return;
@@ -54,6 +70,7 @@ function updateSession() {
     title: track.textContent || 'Record OBservatory Radio',
     artist: artist.textContent,
     album: album.textContent || 'Record OBservatory Radio',
+    artwork: coverSrc ? [{src: coverSrc}] : [],
   });
 }
 if (session) {
@@ -65,58 +82,15 @@ if (session) {
   for (const action of ['seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack']) handle(action, null);
 }
 
-// One short connection: read up to the first metadata block that carries a
-// StreamTitle (MPD sends the current title to every new client in block 0),
-// then abort. About 8 KB per poll instead of the whole stream.
 async function poll() {
   controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), POLL_TIMEOUT_MS);
   try {
-    const response = await fetch(STREAM, {headers: {'Icy-MetaData': '1'}, signal: controller.signal, cache: 'no-store'});
-    if (!response.ok) throw Error('HTTP ' + response.status);
-    const interval = Number(response.headers.get('icy-metaint'));
-    if (!Number.isSafeInteger(interval) || interval < 1 || interval > 1048576) throw Error('ICY interval unavailable');
-    if (!response.body) throw Error('Streaming response unavailable');
-    const reader = response.body.getReader();
-    let buffered = new Uint8Array(0), offset = 0;
-    async function skip(n) { // discard n bytes of audio
-      while (n > 0) {
-        if (offset >= buffered.length) await refill();
-        const size = Math.min(n, buffered.length - offset);
-        offset += size; n -= size;
-      }
-    }
-    async function take(n) {
-      const out = new Uint8Array(n); let written = 0;
-      while (written < n) {
-        if (offset >= buffered.length) await refill();
-        const size = Math.min(n - written, buffered.length - offset);
-        out.set(buffered.subarray(offset, offset + size), written);
-        offset += size; written += size;
-      }
-      return out;
-    }
-    async function refill() {
-      const chunk = await reader.read();
-      if (chunk.done) throw Error('Stream ended');
-      buffered = chunk.value; offset = 0;
-    }
-    let title = null;
-    for (let block = 0; block < MAX_BLOCKS && title === null; block++) {
-      await skip(interval);
-      const length = (await take(1))[0] * 16;
-      if (length === 0) continue;
-      const text = decoder.decode(await take(length)).replace(/\0+$/, '');
-      // MPD doesn't escape quotes ("Don't Explain"), so the title ends at the
-      // "';" that precedes the next field or the end, not at the first quote.
-      const match = text.match(/(?:^|;)StreamTitle='(.*?)';(?=\w+='|$)/s);
-      if (match) title = match[1];
-    }
-    reader.cancel().catch(() => {});
-    return title; // null: the stream is up but didn't name a track
+    const response = await fetch(NOW, {signal: controller.signal, cache: 'no-store'});
+    if (!response.ok) throw Error('HTTP ' + response.status); // 503: the Worker can't reach moOde
+    return await response.json();
   } finally {
     clearTimeout(timeout);
-    controller.abort(); // closes the connection however we got here
     controller = null;
   }
 }
@@ -125,20 +99,23 @@ async function tick() {
   timer = null;
   let delay;
   try {
-    const title = await poll();
+    const now = await poll();
     failures = 0;
-    if (title) showTitle(title); else if (!track.textContent) track.textContent = 'Live';
-    radio.hidden = false;
-    if (!playing) status.textContent = '';
+    if (now.state === 'play') {
+      show(now);
+      radio.hidden = false;
+      if (!playing) status.textContent = '';
+    } else {
+      // Paused or stopped at the source: the stream is only silence now.
+      if (playing) stop();
+      vanish();
+    }
     delay = pollInterval();
   } catch (err) {
-    console.warn('Radio metadata:', err);
+    console.warn('Radio status:', err);
     failures++;
     // A playing <audio> is better evidence than one failed poll: keep showing it.
-    if (!playing) {
-      radio.hidden = true;
-      if (session) { session.metadata = null; session.playbackState = 'none'; }
-    }
+    if (!playing) vanish();
     delay = Math.min(pollInterval() * 2 ** (failures - 1), MAX_BACKOFF_MS);
   }
   schedule(delay);
