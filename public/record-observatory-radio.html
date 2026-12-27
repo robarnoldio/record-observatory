@@ -8,7 +8,7 @@
 'use strict';
 const URL='https://wtf.robarnold.dev/';
 const track=document.getElementById('track'),artist=document.getElementById('artist'),album=document.getElementById('album'),status=document.getElementById('status'),button=document.getElementById('play'),audio=document.getElementById('audio');
-let active=true,controller=null,timer=null,sequence=0;
+let active=true,controller=null,watchdog=null,firstConnect=true;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function showTitle(raw){
  if(!raw)return;
@@ -16,63 +16,57 @@ function showTitle(raw){
  if(parts.length>=3){album.textContent=parts.shift();artist.textContent=parts.shift();track.textContent=parts.join(' - ')}
  else{track.textContent=raw;artist.textContent='';album.textContent=''}
 }
-async function getMetadata(signal){
- const response=await fetch(URL,{headers:{'Icy-MetaData':'1'},signal,cache:'no-store'});
- if(!response.ok)throw Error('HTTP '+response.status);
- const interval=Number(response.headers.get('icy-metaint'));
- if(!Number.isSafeInteger(interval)||interval<1||interval>1048576)throw Error('ICY interval unavailable');
- if(!response.body)throw Error('Streaming response unavailable');
- const reader=response.body.getReader();
- let buffered=new Uint8Array(0),offset=0;
- async function take(n){
-  const out=new Uint8Array(n);let written=0;
-  while(written<n){
-   if(offset>=buffered.length){const chunk=await reader.read();if(chunk.done)throw Error('Stream ended');buffered=chunk.value;offset=0;}
-   const size=Math.min(n-written,buffered.length-offset);
-   out.set(buffered.subarray(offset,offset+size),written);offset+=size;written+=size;
-  }
-  return out;
- }
+function resetWatchdog(){
+ if(watchdog)clearTimeout(watchdog);
+ watchdog=setTimeout(()=>controller?.abort(),20000);
+}
+async function connect(){
+ if(!active)return;
+ controller=new AbortController();
+ status.textContent=firstConnect?'Checking stream…':'Reconnecting…';
+ firstConnect=false;
  try{
-  // An empty first block is possible. Check up to fifteen consecutive intervals.
-  for(let i=0;i<15;i++){
-   await take(interval);
+  const response=await fetch(URL,{headers:{'Icy-MetaData':'1'},signal:controller.signal,cache:'no-store'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const interval=Number(response.headers.get('icy-metaint'));
+  if(!Number.isSafeInteger(interval)||interval<1||interval>1048576)throw Error('ICY interval unavailable');
+  if(!response.body)throw Error('Streaming response unavailable');
+  const reader=response.body.getReader();
+  let buffered=new Uint8Array(0),offset=0;
+  resetWatchdog();
+  async function take(n){
+   const out=new Uint8Array(n);let written=0;
+   while(written<n){
+    if(offset>=buffered.length){
+     const chunk=await reader.read();
+     if(chunk.done)throw Error('Stream ended');
+     buffered=chunk.value;offset=0;
+     resetWatchdog();
+    }
+    const size=Math.min(n-written,buffered.length-offset);
+    out.set(buffered.subarray(offset,offset+size),written);offset+=size;written+=size;
+   }
+   return out;
+  }
+  while(active){
+   const block=await take(interval);
    const length=(await take(1))[0]*16;
    if(length===0)continue;
    const bytes=await take(length);
    const text=new TextDecoder('utf-8').decode(bytes).replace(/\0+$/g,'');
    const match=text.match(/(?:^|;)StreamTitle='((?:\\'|[^'])*)';/);
-   if(match&&match[1])return match[1].replace(/\\'/g,"'");
+   if(match&&match[1]){showTitle(match[1].replace(/\\'/g,"'"));if(audio.paused)status.textContent='Stream online';}
   }
-  throw Error('No track title in metadata');
- }finally{await reader.cancel().catch(()=>{});}
-}
-async function refresh(){
- if(!active)return;
- const id=++sequence;
- let lastErr=null;
- for(let attempt=0;attempt<3;attempt++){
-  if(!active||id!==sequence)return;
-  controller=new AbortController();
-  const timeout=setTimeout(()=>controller?.abort(),8000);
-  try{
-   const title=await getMetadata(controller.signal);
-   if(active&&id===sequence){showTitle(title);status.textContent=audio.paused?'Stream online':'Playing live';}
-   lastErr=null;
-   break;
-  }catch(err){
-   lastErr=err;
-   console.warn('Radio metadata attempt '+(attempt+1)+':',err);
-  }finally{
-   clearTimeout(timeout);
+ }catch(err){
+  console.warn('Radio metadata:',err);
+ }finally{
+  if(watchdog)clearTimeout(watchdog);
+  if(active){
+   status.textContent='Reconnecting…';
+   await sleep(1500);
+   connect();
   }
-  if(attempt<2)await sleep(1500);
  }
- if(active&&id===sequence){
-  if(lastErr){status.textContent='Metadata unavailable';if(track.textContent==='Loading track information…')track.textContent='Track information unavailable';}
-  else status.textContent=audio.paused?'Stream online':'Playing live';
- }
- if(active&&id===sequence)timer=setTimeout(refresh,10000);
 }
 button.addEventListener('click',async()=>{
  if(!audio.paused){audio.pause();return;}
@@ -82,7 +76,7 @@ button.addEventListener('click',async()=>{
 audio.addEventListener('play',()=>{button.textContent='Ⅱ Pause';status.textContent='Playing live'});
 audio.addEventListener('pause',()=>{button.textContent='▶ Listen live';status.textContent='Paused'});
 audio.addEventListener('error',()=>{status.textContent='Audio stream unavailable'});
-window.addEventListener('pagehide',()=>{active=false;clearTimeout(timer);controller?.abort();audio.pause()});
-refresh();
+window.addEventListener('pagehide',()=>{active=false;if(watchdog)clearTimeout(watchdog);controller?.abort();audio.pause()});
+connect();
 })();
 </script></body></html>
