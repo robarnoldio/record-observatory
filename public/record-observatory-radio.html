@@ -15,8 +15,12 @@
 (() => {
 'use strict';
 const STREAM = 'https://wtf.robarnold.dev/';
-const POLL_MS = 15000;        // between successful metadata polls
-const MAX_BACKOFF_MS = 300000; // failed polls back off 15 s, 30 s, 60 s … up to 5 min
+// Every poll is a Worker request (free plan: 100k/day), so only poll often
+// while someone is listening: an idle tab costs 720 requests a day, not 5,760.
+const POLL_PLAYING_MS = 15000; // while playing: lock-screen titles stay fresh
+const POLL_IDLE_MS = 120000;   // otherwise: presence and a roughly current title
+const MAX_BACKOFF_MS = 300000; // failed polls double the interval, up to 5 min
+const pollInterval = () => playing ? POLL_PLAYING_MS : POLL_IDLE_MS;
 const POLL_TIMEOUT_MS = 10000; // give up on a poll that hasn't delivered its first block
 const MAX_BLOCKS = 4;          // blocks to read looking for a title before settling for none
 
@@ -126,7 +130,7 @@ async function tick() {
     if (title) showTitle(title); else if (!track.textContent) track.textContent = 'Live';
     radio.hidden = false;
     if (!playing) status.textContent = '';
-    delay = POLL_MS;
+    delay = pollInterval();
   } catch (err) {
     console.warn('Radio metadata:', err);
     failures++;
@@ -135,7 +139,7 @@ async function tick() {
       radio.hidden = true;
       if (session) { session.metadata = null; session.playbackState = 'none'; }
     }
-    delay = Math.min(POLL_MS * 2 ** (failures - 1), MAX_BACKOFF_MS);
+    delay = Math.min(pollInterval() * 2 ** (failures - 1), MAX_BACKOFF_MS);
   }
   schedule(delay);
 }
@@ -175,6 +179,7 @@ async function start() {
   status.textContent = 'Connecting…';
   updateSession();
   if (session) session.playbackState = 'playing';
+  if (!controller) schedule(POLL_PLAYING_MS); // an in-flight poll reschedules itself
   audio.src = STREAM;
   try { await audio.play(); }
   catch (err) { console.warn('Radio playback:', err); if (playing) stop('Playback failed'); }

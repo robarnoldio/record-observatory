@@ -140,9 +140,12 @@ still live: check the Worker's Deployments tab for a failed deploy.
 
 The prototype is `public/record-observatory-radio.html`.
 
-- **Polling:** every 15 s it opens the stream, reads up to the first `StreamTitle` (about 8 KB),
-  and disconnects. Failed polls back off 15 s, 30 s, 60 s … up to 5 minutes. Background tabs don't
-  poll unless audio is playing (a locked iPhone counts as a background page).
+- **Polling:** each poll opens the stream, reads up to the first `StreamTitle` (about 8 KB), and
+  disconnects. Every poll is a Worker request (free plan: 100,000/day), so the interval is 15 s
+  while playing (fresh lock-screen titles) and 2 minutes otherwise: an idle visible tab costs 720
+  requests a day instead of 5,760. Pressing Play brings the next poll forward. Failed polls double
+  the interval, up to 5 minutes. Background tabs don't poll unless audio is playing (a locked
+  iPhone counts as a background page).
 - **Presence:** the widget starts hidden and is shown only while polls succeed. A failed poll hides
   it again unless audio is playing.
 - **Playback:** a separate `<audio>` connection, created on Play. Stop (not pause) removes the
