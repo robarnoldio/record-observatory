@@ -129,6 +129,15 @@ records (copies), so its numbers can run higher than the album counts on the lab
 The homepage, artist index, and album pages share `navigation.astro`; only the
 active navigation section is bracketed and marked with `aria-current`.
 
+The homepage starts with `nowstreaming.astro`: a frame that appears only while playa (moOde) is
+playing, filled in by the browser from the Worker's `/now.json` and `/cover` (see
+`now-streaming-implementation.md`), so it reflects the moment rather than the build. Title, artist,
+and album with year sit beside the cover (8 columns by 4 lines), each shortened like other names to
+the columns left (64 with a cover, 74 without), with the full text as a tooltip. The control is ASCII
+in the frame header, `[ PLAY ]` / `[ STOP ]` (no ▶/■ glyphs), with its label in inverse video like
+a key; keyboard focus inverts the whole control, brackets included, so it stays distinct from the
+resting key. The frame's appearance pushes the rest of the page down after the first poll.
+
 The homepage ends with `latestacquisitions.astro`: the 20 most recently acquired
 LP copies by CSV `Date Added`, with LAST 20 / LAST 5 controls. Each acquisition
 counts separately, including additional copies of an existing album. Undated or

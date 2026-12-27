@@ -183,7 +183,8 @@ still live: check the Worker's Deployments tab for a failed deploy.
 
 ## Widget Behavior
 
-The prototype is `public/record-observatory-radio.html`.
+The widget is `src/components/nowstreaming.astro`, the top frame on the homepage (it replaced the
+standalone prototype `public/record-observatory-radio.html`).
 
 - **Polling:** each poll is a GET of `/now.json` (a few hundred bytes). Every poll is a Worker
   request, so the interval is 15 s while playing (fresh lock-screen titles) and 2 minutes otherwise:

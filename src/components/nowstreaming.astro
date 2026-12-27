@@ -1,0 +1,229 @@
+---
+// Now streaming: what playa (moOde) is playing, with its cover and a live-stream PLAY control.
+// Rendered hidden and filled in by the browser, because it reflects the moment, not the build;
+// it appears only while moOde reports `play`. See now-streaming-implementation.md for the
+// Worker behind STREAM (/now.json, /cover) and why the stream itself can't say it's paused.
+import { fillTo, frameFooter, FRAME_WIDTH } from '../lib/frame.js';
+const heading = '╔══ now streaming ══';
+const control = '[ PLAY ]'; // the button's width; STOP has the same width
+const headerEnd = fillTo('', '╗', FRAME_WIDTH - heading.length - control.length, '═');
+---
+<section class="now-streaming" data-now-streaming aria-label="Now streaming" hidden>
+  <div class="ns-header">{heading}<button type="button" data-play>[<span class="key" data-label> PLAY </span>]</button>{headerEnd}</div>
+  <div class="ns-body">
+    <img class="cover" alt="" width="96" height="96" data-cover hidden />
+    <div class="ns-lines">
+      <div data-title></div>
+      <div data-artist></div>
+      <div data-album></div>
+      <div>Record OBservatory Radio · <span role="status" data-status>live</span></div>
+    </div>
+  </div>
+  <pre class="ns-footer">{frameFooter()}</pre>
+  <audio preload="none" data-audio></audio>
+</section>
+
+<script>
+  import { shorten, SLOT } from '../lib/text.js';
+
+  const STREAM = 'https://jazz.robarnold.dev/';
+  const NOW = new URL('now.json', STREAM).href;
+  const COVER = new URL('cover', STREAM).href;
+  // Every poll is a Worker request (free plan: 100k/day), so only poll often while someone is
+  // listening: an idle tab costs 720 requests a day, not 5,760.
+  const POLL_PLAYING_MS = 15000; // while playing: lock-screen titles stay fresh
+  const POLL_IDLE_MS = 120000;   // otherwise: presence and a roughly current title
+  const MAX_BACKOFF_MS = 300000; // failed polls double the interval, up to 5 min
+  const POLL_TIMEOUT_MS = 10000;
+  const COVER_COLUMNS = 10;      // the cover (8ch) and the gap after it (2ch)
+
+  function nowStreaming(root: HTMLElement) {
+    const $ = <T extends HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
+    const button = $<HTMLButtonElement>('play'), label = $('label'), status = $('status');
+    const titleLine = $('title'), artistLine = $('artist'), albumLine = $('album');
+    const cover = $<HTMLImageElement>('cover'), audio = $<HTMLAudioElement>('audio');
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let controller: AbortController | null = null;
+    let failures = 0, playing = false;
+    let now: { artist: string; album: string; title: string; date: string } | null = null;
+    let current = '', coverSrc = '';
+    const pollInterval = () => playing ? POLL_PLAYING_MS : POLL_IDLE_MS;
+
+    // Names are cut to the columns beside the cover (or the full slot without one), at the
+    // first comma, slash or paren like everywhere else on the site; the full text is the title.
+    function renderText() {
+      if (!now) return;
+      const max = SLOT - (cover.hidden ? 0 : COVER_COLUMNS);
+      const year = /^\d{4}/.exec(now.date)?.[0];
+      const album = now.album || '';
+      const lines: [HTMLElement, string, string][] = [
+        [titleLine, now.title || 'Untitled', ''],
+        [artistLine, now.artist || '', ''],
+        [albumLine, album, year && album ? ` · ${year}` : year || ''],
+      ];
+      for (const [el, text, suffix] of lines) {
+        el.textContent = shorten(text, max - suffix.length) + suffix;
+        el.title = el.textContent === text + suffix ? '' : text + suffix;
+      }
+    }
+
+    function show(next: NonNullable<typeof now>) {
+      const key = [next.artist, next.album, next.title].join('\n');
+      now = next;
+      if (key === current) return;
+      current = key;
+      // The Worker serves whatever is playing; ?t= gives each track its own URL, so the browser
+      // caches covers per track and refetches when it changes. A 404 leaves the image hidden.
+      coverSrc = '';
+      cover.hidden = true;
+      cover.src = `${COVER}?t=${encodeURIComponent(key)}`;
+      renderText();
+      updateSession();
+    }
+    cover.addEventListener('load', () => { coverSrc = cover.currentSrc; cover.hidden = false; renderText(); updateSession(); });
+    cover.addEventListener('error', () => { coverSrc = ''; cover.hidden = true; renderText(); });
+
+    // Media Session: track details and cover on the iOS lock screen, Control Center,
+    // AirPods/CarPlay, Android notifications and desktop media keys. Safari leaves these blank in
+    // Private Browsing, whatever the page sets.
+    const session = 'mediaSession' in navigator ? navigator.mediaSession : null;
+    function updateSession() {
+      if (!session || !playing || !now) return;
+      session.metadata = new MediaMetadata({
+        title: now.title || 'Record OBservatory Radio',
+        artist: now.artist || '',
+        album: now.album || 'Record OBservatory Radio',
+        artwork: coverSrc ? [{ src: coverSrc }] : [],
+      });
+    }
+    if (session) {
+      const handle = (action: MediaSessionAction, fn: MediaSessionActionHandler | null) => {
+        try { session.setActionHandler(action, fn); } catch {}
+      };
+      handle('play', () => { if (!playing) start(); });
+      handle('pause', () => { if (playing) stop(); });
+      handle('stop', () => { if (playing) stop(); });
+      // A live stream can't seek or skip; null keeps those buttons off the lock screen.
+      for (const action of ['seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack'] as const) handle(action, null);
+    }
+
+    function vanish() {
+      root.hidden = true;
+      if (session) { session.metadata = null; session.playbackState = 'none'; }
+    }
+
+    async function poll() {
+      const ours = controller = new AbortController();
+      const timeout = setTimeout(() => ours.abort(), POLL_TIMEOUT_MS);
+      try {
+        const response = await fetch(NOW, { signal: ours.signal, cache: 'no-store' });
+        if (!response.ok) throw Error(`HTTP ${response.status}`); // 503: the Worker can't reach moOde
+        return await response.json();
+      } finally {
+        clearTimeout(timeout);
+        controller = null;
+      }
+    }
+
+    async function tick() {
+      timer = null;
+      let delay;
+      try {
+        const next = await poll();
+        failures = 0;
+        if (next.state === 'play') {
+          show(next);
+          root.hidden = false;
+        } else {
+          // Paused or stopped at the source: the stream is only silence now.
+          if (playing) stop();
+          vanish();
+        }
+        delay = pollInterval();
+      } catch (err) {
+        console.warn('Now streaming:', err);
+        failures++;
+        // A playing <audio> is better evidence than one failed poll: keep showing it.
+        if (!playing) vanish();
+        delay = Math.min(pollInterval() * 2 ** (failures - 1), MAX_BACKOFF_MS);
+      }
+      schedule(delay);
+    }
+
+    function schedule(delay: number) {
+      if (timer) clearTimeout(timer);
+      timer = document.hidden && !playing ? null : setTimeout(tick, delay);
+    }
+
+    // Background tabs don't poll, unless audio is playing: a locked iPhone counts as hidden, and
+    // the lock screen needs fresh titles. Coming back checks straight away.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && !playing) { if (timer) clearTimeout(timer); timer = null; controller?.abort(); }
+      else if (!document.hidden && !timer && !controller) tick();
+    });
+
+    function setControl(on: boolean, message: string) {
+      label.textContent = on ? ' STOP ' : ' PLAY ';
+      button.setAttribute('aria-label', on ? 'Stop the live stream' : 'Play the live stream');
+      status.textContent = message;
+    }
+
+    // Stop, not pause: dropping src closes the connection, so the next play rejoins the live feed
+    // instead of resuming a stale buffer.
+    function stop(message = 'live') {
+      playing = false;
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      setControl(false, message);
+      // Keep the metadata so the lock-screen entry stays and its play button can rejoin the live
+      // feed; 'paused' shows the play control.
+      if (session) session.playbackState = 'paused';
+    }
+
+    async function start() {
+      playing = true;
+      setControl(true, 'connecting…');
+      updateSession();
+      if (session) session.playbackState = 'playing';
+      if (!controller) schedule(POLL_PLAYING_MS); // an in-flight poll reschedules itself
+      audio.src = STREAM;
+      try { await audio.play(); }
+      catch (err) { console.warn('Now streaming playback:', err); if (playing) stop('playback failed'); }
+    }
+
+    button.addEventListener('click', () => { if (playing) stop(); else start(); });
+    // iOS ignores metadata set before playback starts, so set it again here.
+    audio.addEventListener('playing', () => { if (playing) { status.textContent = 'playing'; updateSession(); } });
+    // Media keys or the OS pausing us count as a stop.
+    audio.addEventListener('pause', () => { if (playing) stop(); });
+    for (const type of ['error', 'stalled', 'ended']) {
+      audio.addEventListener(type, () => { if (playing) stop('stream interrupted'); });
+    }
+    window.addEventListener('pagehide', () => { if (timer) clearTimeout(timer); controller?.abort(); if (playing) stop(); });
+
+    setControl(false, 'live');
+    tick();
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-now-streaming]').forEach(nowStreaming);
+</script>
+
+<style>
+  .now-streaming { font-family: monospace; font-size: 1rem; line-height: 1.2; width: 78ch; max-width: 100%; margin-bottom: 1em; }
+  .ns-header, .ns-footer { font: inherit; line-height: normal; white-space: pre; overflow-x: auto; overflow-y: hidden; margin: 0; }
+  /* The control is ASCII in the frame header, like LAST 20 / LAST 5. Its label is inverse video,
+     a key on the frame; keyboard focus inverts the whole control, brackets included, which keeps
+     the site's inverse-cursor focus distinct from the resting key. */
+  .ns-header button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+  .ns-header .key { background: CanvasText; color: Canvas; }
+  .ns-header button:focus-visible { background: CanvasText; color: Canvas; outline: none; }
+  /* Body rows sit 2 columns in, like the other frames. The cover is exactly four text lines tall
+     and 8 columns wide; text beside it is cut to the remaining columns (COVER_COLUMNS). */
+  .ns-body { display: flex; gap: 2ch; padding: 0.6em 2ch; }
+  .cover { width: 8ch; height: 4.8em; object-fit: cover; flex: none; }
+  .cover[hidden] { display: none; }
+  .ns-lines { min-width: 0; }
+  .ns-lines > div { white-space: pre; overflow: hidden; }
+</style>
