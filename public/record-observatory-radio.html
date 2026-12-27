@@ -103,8 +103,10 @@ async function poll() {
       const length = (await take(1))[0] * 16;
       if (length === 0) continue;
       const text = decoder.decode(await take(length)).replace(/\0+$/, '');
-      const match = text.match(/(?:^|;)StreamTitle='((?:\\'|[^'])*)';/);
-      if (match) title = match[1].replace(/\\'/g, "'");
+      // MPD doesn't escape quotes ("Don't Explain"), so the title ends at the
+      // "';" that precedes the next field or the end, not at the first quote.
+      const match = text.match(/(?:^|;)StreamTitle='(.*?)';(?=\w+='|$)/s);
+      if (match) title = match[1];
     }
     reader.cancel().catch(() => {});
     return title; // null: the stream is up but didn't name a track
@@ -179,7 +181,8 @@ async function start() {
 }
 
 button.addEventListener('click', () => { if (playing) stop(); else start(); });
-audio.addEventListener('playing', () => { if (playing) status.textContent = 'Playing live'; });
+// iOS ignores metadata set before playback starts, so set it again here.
+audio.addEventListener('playing', () => { if (playing) { status.textContent = 'Playing live'; updateSession(); } });
 // Media keys or the OS pausing us count as a stop.
 audio.addEventListener('pause', () => { if (playing) stop(); });
 for (const type of ['error', 'stalled', 'ended']) {
