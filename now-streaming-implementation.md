@@ -141,4 +141,3 @@ export default {
 
 The public stream successfully delivers MP3 audio, station metadata, and embedded track information with the necessary CORS headers for the Record Observatory widget.
 
-**Documentation note:** This records the verified behavior and configuration, not the Worker's exact deployed JavaScript source.
