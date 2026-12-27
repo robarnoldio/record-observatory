@@ -50,17 +50,29 @@ async function getMetadata(signal){
 async function refresh(){
  if(!active)return;
  const id=++sequence;
- controller=new AbortController();
- const timeout=setTimeout(()=>controller?.abort(),8000);
- try{
-  const title=await getMetadata(controller.signal);
-  if(active&&id===sequence){showTitle(title);status.textContent=audio.paused?'Stream online':'Playing live';}
- }catch(err){
-  if(active&&id===sequence){status.textContent='Metadata unavailable; retrying';if(track.textContent==='Loading track information…')track.textContent='Track information unavailable';console.warn('Radio metadata:',err);}
- }finally{
-  clearTimeout(timeout);
-  if(active&&id===sequence)timer=setTimeout(refresh,10000);
+ let lastErr=null;
+ for(let attempt=0;attempt<3;attempt++){
+  if(!active||id!==sequence)return;
+  controller=new AbortController();
+  const timeout=setTimeout(()=>controller?.abort(),8000);
+  try{
+   const title=await getMetadata(controller.signal);
+   if(active&&id===sequence){showTitle(title);status.textContent=audio.paused?'Stream online':'Playing live';}
+   lastErr=null;
+   break;
+  }catch(err){
+   lastErr=err;
+   console.warn('Radio metadata attempt '+(attempt+1)+':',err);
+  }finally{
+   clearTimeout(timeout);
+  }
+  if(attempt<2)await sleep(1500);
  }
+ if(active&&id===sequence){
+  if(lastErr){status.textContent='Metadata unavailable';if(track.textContent==='Loading track information…')track.textContent='Track information unavailable';}
+  else status.textContent=audio.paused?'Stream online':'Playing live';
+ }
+ if(active&&id===sequence)timer=setTimeout(refresh,10000);
 }
 button.addEventListener('click',async()=>{
  if(!audio.paused){audio.pause();return;}
