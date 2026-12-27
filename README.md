@@ -137,6 +137,8 @@ the columns left (64 with a cover, 74 without), with the full text as a tooltip.
 in the frame header, `[ PLAY ]` / `[ STOP ]` (no ▶/■ glyphs), with its label in inverse video like
 a key; keyboard focus inverts the whole control, brackets included, so it stays distinct from the
 resting key. The frame's appearance pushes the rest of the page down after the first poll.
+`/record-observatory-radio/` is a standalone page (no nav) with the same component pointed at the
+always-on test stream (`stream="https://wtf.robarnold.dev/"`); it replaces the original prototype.
 
 The homepage ends with `latestacquisitions.astro`: the 20 most recently acquired
 LP copies by CSV `Date Added`, with LAST 20 / LAST 5 controls. Each acquisition

@@ -2,13 +2,15 @@
 // Now streaming: what playa (moOde) is playing, with its cover and a live-stream PLAY control.
 // Rendered hidden and filled in by the browser, because it reflects the moment, not the build;
 // it appears only while moOde reports `play`. See now-streaming-implementation.md for the
-// Worker behind STREAM (/now.json, /cover) and why the stream itself can't say it's paused.
+// Worker behind the stream (/now.json, /cover) and why the stream itself can't say it's paused.
+// `stream` is the stream URL; its Worker must serve /now.json and /cover on the same host.
 import { fillTo, frameFooter, FRAME_WIDTH } from '../lib/frame.js';
+const { stream = 'https://jazz.robarnold.dev/' } = Astro.props;
 const heading = '╔══ now streaming ══';
 const control = '[ PLAY ]'; // the button's width; STOP has the same width
 const headerEnd = fillTo('', '╗', FRAME_WIDTH - heading.length - control.length, '═');
 ---
-<section class="now-streaming" data-now-streaming aria-label="Now streaming" hidden>
+<section class="now-streaming" data-now-streaming={stream} aria-label="Now streaming" hidden>
   <div class="ns-header">{heading}<button type="button" data-play>[<span class="key" data-label> PLAY </span>]</button>{headerEnd}</div>
   <div class="ns-body">
     <img class="cover" alt="" width="96" height="96" data-cover hidden />
@@ -26,9 +28,6 @@ const headerEnd = fillTo('', '╗', FRAME_WIDTH - heading.length - control.lengt
 <script>
   import { shorten, SLOT } from '../lib/text.js';
 
-  const STREAM = 'https://jazz.robarnold.dev/';
-  const NOW = new URL('now.json', STREAM).href;
-  const COVER = new URL('cover', STREAM).href;
   // Every poll is a Worker request (free plan: 100k/day), so only poll often while someone is
   // listening: an idle tab costs 720 requests a day, not 5,760.
   const POLL_PLAYING_MS = 15000; // while playing: lock-screen titles stay fresh
@@ -38,6 +37,9 @@ const headerEnd = fillTo('', '╗', FRAME_WIDTH - heading.length - control.lengt
   const COVER_COLUMNS = 10;      // the cover (8ch) and the gap after it (2ch)
 
   function nowStreaming(root: HTMLElement) {
+    const STREAM = root.dataset.nowStreaming!;
+    const NOW = new URL('now.json', STREAM).href;
+    const COVER = new URL('cover', STREAM).href;
     const $ = <T extends HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
     const button = $<HTMLButtonElement>('play'), label = $('label'), status = $('status');
     const titleLine = $('title'), artistLine = $('artist'), albumLine = $('album');
@@ -119,9 +121,13 @@ const headerEnd = fillTo('', '╗', FRAME_WIDTH - heading.length - control.lengt
       try {
         const response = await fetch(NOW, { signal: ours.signal, cache: 'no-store' });
         if (!response.ok) throw Error(`HTTP ${response.status}`); // 503: the Worker can't reach moOde
+        // A Worker without the /now.json route passes the request through to MPD, which answers
+        // any path with the endless audio stream: don't read it.
+        if (!response.headers.get('Content-Type')?.includes('json')) throw Error('not JSON');
         return await response.json();
       } finally {
         clearTimeout(timeout);
+        ours.abort(); // closes any body we didn't read
         controller = null;
       }
     }

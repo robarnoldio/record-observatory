@@ -184,7 +184,10 @@ still live: check the Worker's Deployments tab for a failed deploy.
 ## Widget Behavior
 
 The widget is `src/components/nowstreaming.astro`, the top frame on the homepage (it replaced the
-standalone prototype `public/record-observatory-radio.html`).
+standalone prototype `public/record-observatory-radio.html`). Its `stream` prop picks the stream; that stream's Worker
+must serve `/now.json` and `/cover` on the same host. `/record-observatory-radio/` uses it with
+`https://wtf.robarnold.dev/`. A response that isn't JSON (a Worker without the routes passes the
+request to MPD, which answers any path with audio) counts as a failed poll and is closed unread.
 
 - **Polling:** each poll is a GET of `/now.json` (a few hundred bytes). Every poll is a Worker
   request, so the interval is 15 s while playing (fresh lock-screen titles) and 2 minutes otherwise:

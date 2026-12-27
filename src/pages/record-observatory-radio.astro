@@ -1,0 +1,23 @@
+---
+// A single-page now streaming for the always-on test stream on radio.local (wtf.robarnold.dev),
+// the way the original prototype worked. Same component as the homepage, pointed at another
+// stream; that stream's Worker must serve /now.json and /cover too (now-streaming-implementation.md).
+import '../styles/base.css';
+import NowStreaming from '../components/nowstreaming.astro';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Record OBservatory Radio</title>
+  </head>
+  <body>
+    <NowStreaming stream="https://wtf.robarnold.dev/" />
+    <noscript>Record OBservatory Radio needs JavaScript.</noscript>
+  </body>
+</html>
+<style is:global>
+  body { margin: 8px; }
+</style>
