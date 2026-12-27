@@ -99,6 +99,42 @@ A timeout from `curl` is expected because the audio stream is continuous.
 - The client must explicitly request `Icy-MetaData: 1`.
 - A normal browser audio element can play the stream without necessarily exposing its metadata to JavaScript.
 
+## source - worker.js
+```javascript
+export default {
+  async fetch(request) {
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": "https://obs.robarnold.io",
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Headers": "Icy-MetaData",
+      "Access-Control-Expose-Headers": "icy-metaint",
+      "Access-Control-Max-Age": "86400"
+    };
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: corsHeaders
+      });
+    }
+
+    // Pass normal requests to the existing Tunnel.
+    const response = await fetch(request);
+    const headers = new Headers(response.headers);
+
+    for (const [key, value] of Object.entries(corsHeaders)) {
+      headers.set(key, value);
+    }
+
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers
+    });
+  }
+};
+```
+
 ## Status
 
 **Verified working: December 25, 2026.**
