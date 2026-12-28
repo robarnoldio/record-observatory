@@ -1,46 +1,118 @@
 ---
-import '../styles/base.css';
+// Not found: say which path is missing and suggest where it went. Album URLs are built from the
+// artist grouping and the title, so regrouping or renaming moves them, and sleeve-insert QR codes
+// printed earlier can point at the old address. The page carries a compact list of every album,
+// artist catalog and label page; the browser compares the missing path against it (the path is
+// only known at request time, and the site is static).
 import fs from 'node:fs';
 import path from 'node:path';
+import Shell from '../layouts/Shell.astro';
+import { loadAlbumPages } from '../lib/albums.js';
+import { buildLabelPages } from '../lib/labels.js';
+import { fillTo, frameFooter, FRAME_WIDTH } from '../lib/frame.js';
 
-const referenceDir = path.resolve('reference');
-
-const artists = fs
-  .readdirSync(referenceDir)
+const { albums } = loadAlbumPages();
+const artistPages = fs.readdirSync(path.resolve('reference'))
   .filter(name => name.endsWith('.json'))
-  .map(name => {
-    const slug = name.replace(/\.json$/, '');
-
-    const displayName = slug
-      .split('-')
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ');
-
-    return {
-      slug,
-      displayName
-    };
-  })
-  .sort((a, b) => a.displayName.localeCompare(b.displayName));
+  .map(name => name.replace(/\.json$/, ''));
+const labelPages = buildLabelPages(albums).map(label => [label.slug, label.name]);
+// [href, artist, title] per album; hrefs carry both slugs, so they aren't repeated.
+const index = {
+  albums: albums.map(album => [album.href, album.artist, album.title]),
+  artists: artistPages,
+  labels: labelPages,
+};
+const heading = '╔══ 404 · not in the crates ';
+const header = fillTo(heading, '╗', FRAME_WIDTH, '═');
 ---
+<Shell title="Not found · Record collection observatory">
+  <section class="not-found" aria-labelledby="not-found-heading">
+    <div class="nf-frame" aria-hidden="true">{header}</div>
+    <div class="nf-body">
+      <h1 id="not-found-heading"><span data-path>That page</span> isn't here.</h1>
+      <div data-suggestions hidden>
+        <p>Did you mean:</p>
+        <ul data-list></ul>
+      </div>
+      <p>Album pages can move when artists are regrouped or titles change. If you scanned a sleeve
+        insert, its code may be out of date and the insert may need reprinting.</p>
+      <p>Browse instead: <a href="/albums/" tabindex="0">LP ALBUMS</a> · <a href="/artists/" tabindex="0">ARTISTS</a> · <a href="/labels/" tabindex="0">LABELS</a></p>
+    </div>
+    <pre class="nf-frame" aria-hidden="true">{frameFooter()}</pre>
+  </section>
+  <script is:inline type="application/json" data-index set:html={JSON.stringify(index).replace(/</g, '\\u003c')} />
+</Shell>
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>Artist Collections</title>
-  </head>
+<script>
+  import { headingLine, shorten, SLOT } from '../lib/text.js';
 
-  <body>
-    <h1>Artist Collections</h1>
+  type Index = { albums: [string, string, string][]; artists: string[]; labels: [string, string][] };
+  const index: Index = JSON.parse(document.querySelector('[data-index]')!.textContent!);
+  const missing = decodeURIComponent(location.pathname);
+  document.querySelector('[data-path]')!.textContent = shorten(missing, SLOT - ' isn\'t here.'.length);
 
-<ul>
-  {artists.map(artist => (
-    <li>
-      <a href={`/artists/${artist.slug}/`}>
-        {artist.displayName}
-      </a>
-    </li>
-  ))}
-</ul>
-  </body>
-</html>
+  // URL slugs are lowercase words joined by hyphens; compare them as sets of words. Hash suffixes
+  // (added to break slug collisions) are dropped, since they change when the collision does.
+  const words = (slug: string) => new Set(slug.toLowerCase().split(/[^a-z0-9]+/).filter(w => w && !/^[0-9a-f]{6,}$/.test(w)));
+  const overlap = (a: Set<string>, b: Set<string>) => {
+    if (!a.size || !b.size) return 0;
+    let shared = 0;
+    for (const w of a) if (b.has(w)) shared++;
+    return shared / (a.size + b.size - shared);
+  };
+
+  const [section = '', first = '', second = ''] = missing.toLowerCase().split('/').filter(Boolean);
+  const suggestions: { href: string; text: string; score: number }[] = [];
+
+  if (section === 'albums' && first) {
+    const artistWords = words(first), titleWords = words(second || first);
+    for (const [href, artist, title] of index.albums) {
+      const [, , artistSlug, albumSlug] = href.split('/');
+      let score;
+      if (!second) score = 0.8 * overlap(artistWords, words(artistSlug)); // /albums/<artist>/ alone
+      else if (albumSlug === second) score = 1; // same title under another artist: the usual regrouping move
+      else {
+        // A title in the URL has to share words with the album's title; the artist alone isn't enough.
+        const title = overlap(titleWords, words(albumSlug));
+        score = title ? 0.6 * title + 0.4 * overlap(artistWords, words(artistSlug)) : 0;
+      }
+      if (score >= 0.3) suggestions.push({ href, text: headingLine(artist, title).text, score });
+    }
+  } else if (section === 'artists' && first) {
+    for (const slug of index.artists) {
+      const score = overlap(words(first), words(slug));
+      const name = slug.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+      if (score >= 0.3) suggestions.push({ href: `/artists/${slug}/`, text: name, score });
+    }
+  } else if (section === 'labels' && first) {
+    for (const [slug, name] of index.labels) {
+      const score = overlap(words(first), words(slug));
+      if (score >= 0.3) suggestions.push({ href: `/labels/${slug}/`, text: name, score });
+    }
+  }
+
+  const shown = suggestions.sort((a, b) => b.score - a.score || a.text.localeCompare(b.text)).slice(0, 6);
+  if (shown.length) {
+    const list = document.querySelector('[data-list]')!;
+    for (const { href, text } of shown) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = href;
+      link.tabIndex = 0;
+      link.textContent = text;
+      item.append(link);
+      list.append(item);
+    }
+    (document.querySelector('[data-suggestions]') as HTMLElement).hidden = false;
+  }
+</script>
+
+<style>
+  .not-found { font-family: monospace; font-size: 1rem; line-height: 1.2; width: 78ch; max-width: 100%; }
+  .nf-frame { font: inherit; line-height: normal; white-space: pre; overflow-x: auto; overflow-y: hidden; margin: 0; }
+  .nf-body { padding: 0.6em 2ch; }
+  .nf-body h1 { font: inherit; font-weight: bold; margin: 0 0 0.8em; overflow-wrap: anywhere; }
+  .nf-body p { margin: 0.8em 0; }
+  .nf-body ul { list-style: none; padding-left: 2ch; margin: 0.4em 0; }
+  .nf-body li { white-space: pre; overflow: hidden; }
+</style>

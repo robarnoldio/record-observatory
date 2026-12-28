@@ -160,6 +160,14 @@ The top-artists widget counts records per grouped artist through the album pages
 Mothers are one row; "Various" is left out, as it is not an artist). Each row links to the artist's `/artists/<slug>/` catalog page when `reference/<slug>.json`
 exists for the artist's display-name slug, and otherwise to the artist's spot on the album index.
 
+`404.astro` is the not-found page: the shared shell and a 78-column frame that names the missing path,
+explains that album URLs change when artists are regrouped or titles change (stale sleeve-insert codes),
+and suggests up to six pages. It embeds `[href, artist, title]` for every album page plus the artist
+catalog and label slugs (about 25 KB compressed), and the browser compares the missing path's slug words
+against them: an identical title slug under another artist ranks first, a title in the URL must share
+words with the album's title, `/albums/<artist>/` alone lists that artist's albums, and misspelled
+`/artists/` and `/labels/` paths find their page. Collision hash suffixes are ignored when matching.
+
 Validate with `node --test src/lib/albums.test.js` and `npm run build`.
 
 
