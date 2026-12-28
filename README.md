@@ -171,3 +171,13 @@ words with the album's title, `/albums/<artist>/` alone lists that artist's albu
 Validate with `node --test src/lib/albums.test.js` and `npm run build`.
 
 
+
+## Album manifest (`/albums.json`)
+
+A static file written at build time by `src/pages/albums.json.js` from `buildManifest()`
+(`src/lib/manifest.js`), for tools that consume the site (the sleeve-insert printer). It is a second
+output of the same album pages, one entry per page in index order: `href`, `artist`, `title`,
+`shortArtist`, `shortTitle` (the shortened forms of the album-page heading, so a tool prints what the
+site shows), `year` (or null) and `copies`. Top level: `schemaVersion` (bumped when a field is
+renamed, removed or changes meaning; adding a field does not bump it) and `collectionExport`. It holds
+only what the pages already show. `src/lib/manifest.test.js` compares it with the real page headings.
