@@ -35,6 +35,9 @@ const heading = headingLine(album.artist, album.title, siblingTitles);
 // Each copy's own cover when its release has one (pressings differ); otherwise the album's.
 const covers = album.copies.map(copy => coverFor(copy.release_id) ?? albumCover(album));
 const { credits, groupArt } = coverCredits(covers);
+// With more than two copies the page would repeat the tracklist and credits for each one. Copy 1 keeps them; the
+// others get just what distinguishes a pressing (the details, the cover and the notes).
+const condensed = index => album.copies.length > 2 && index > 0;
 ---
 <AlbumTextLayout title={`${album.artist} — ${album.title}`} dashboardTypography navTabbable={false} showStats={false} navThrough="/albums/" navTrail={viewToggleTrail('text', album.href, `${album.href}cover/`)}>
       <p class="album-heading">{heading.shortened
@@ -61,7 +64,7 @@ const { credits, groupArt } = coverCredits(covers);
               <p class="discogs"><a href={`https://www.discogs.com/release/${copy.release_id}`} target="_blank" rel="noopener noreferrer" tabindex="0">View this release on Discogs ↗<span class="visually-hidden"> (opens in a new tab)</span></a></p>
             )}</Cover></div>
           </div>
-          {tracklistBoxes(tracklistSides(enrichmentFor(copy)?.tracks)).map(box => (
+          {!condensed(index) && tracklistBoxes(tracklistSides(enrichmentFor(copy)?.tracks)).map(box => (
             <div class="tracklist" role="group" aria-label="Tracklist">
               <TrackBorder parts={box.top} />
               {box.rows.map(row => <TrackLine line={row} />)}
@@ -70,7 +73,7 @@ const { credits, groupArt } = coverCredits(covers);
           ))}
           {isMono(copy.Format) && <p class="mono-note">++ in glorious mono ++</p>}
           {copy['Collection Notes'] && <p class="notes">{copy['Collection Notes']}</p>}
-          {(groups => groups.length > 0 && (
+          {(groups => !condensed(index) && groups.length > 0 && (
             <div class="credits" style={`--role-col: ${roleColumn(groups)}ch`}>
               {groups.map(group => (
                 <div class="credit-group">

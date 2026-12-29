@@ -33,9 +33,11 @@ const cover = coverFor(album.copies[0].release_id) ?? albumCover(album);
 const { credits, groupArt } = coverCredits([cover]);
 
 // One short block per copy: "1972 :: CTI Records :: CTI 6020", the format flags, the condition when it is known.
+// Up to two copies are described under the cover; with more, a [+] badge reveals them when clicked.
 const SHOWN_COPIES = 2;
+const crowded = album.copies.length > SHOWN_COPIES;
 const condition = value => value?.match(/\(([^)]+)\)/)?.[1] ?? (value && !/^unknown$/i.test(value.trim()) ? value.trim() : null);
-const blurbs = album.copies.slice(0, SHOWN_COPIES).map(copy => {
+const blurbs = album.copies.map(copy => {
   const original = originalYear(enrichmentFor(copy), copy);
   const year = copy.Released ? (original ? `${copy.Released} (orig. ${original})` : copy.Released) : null;
   const labels = [...new Set((copy.Label ?? '').split(', ').filter(Boolean))].join(' / ');
@@ -46,7 +48,6 @@ const blurbs = album.copies.slice(0, SHOWN_COPIES).map(copy => {
     condition: [media && `media ${media}`, sleeve && `sleeve ${sleeve}`].filter(Boolean).join(' · '),
   };
 });
-const more = album.copies.length - blurbs.length;
 const discogsId = album.copies.map(copy => copy.release_id).find(id => /^[1-9]\d*$/.test(id ?? ''));
 // The Discogs link sits in the nav's rule, first in the Tab order (the rest of the nav is out of it).
 const discogsNote = discogsId && {
@@ -60,7 +61,20 @@ const discogsNote = discogsId && {
     <p class="album-heading">{heading.shortened
       ? <><span aria-hidden="true">{heading.text}</span><span class="visually-hidden">{heading.full}</span></>
       : heading.text}</p>
-    {blurbs.map((blurb, index) => (
+    {crowded && (
+      <details class="copies">
+        <summary tabindex="0"><span aria-hidden="true">[<span class="when-closed">+</span><span class="when-open">-</span>] </span>{album.copies.length} copies<span class="visually-hidden"> owned, show details</span></summary>
+        {blurbs.map((blurb, index) => (
+          <div class="blurb">
+            <div class="copy-label">copy {index + 1} of {album.copies.length}</div>
+            {blurb.place && <div>{blurb.place}</div>}
+            {blurb.format && <div>{blurb.format}</div>}
+            {blurb.condition && <div>{blurb.condition}</div>}
+          </div>
+        ))}
+      </details>
+    )}
+    {!crowded && blurbs.map((blurb, index) => (
       <div class="blurb">
         {album.copies.length > 1 && <div class="copy-label">copy {index + 1} of {album.copies.length}</div>}
         {blurb.place && <div>{blurb.place}</div>}
@@ -68,7 +82,6 @@ const discogsNote = discogsId && {
         {blurb.condition && <div>{blurb.condition}</div>}
       </div>
     ))}
-    {more > 0 && <p class="more">+ {more} more {more === 1 ? 'copy' : 'copies'} in the <a href={album.href} tabindex="-1">text view</a></p>}
     <nav class="record-bin" aria-label="Flip through the record bin">{prev
       ? <a href={prev.href} title={prev.title} aria-label={`Previous album: ${prev.title}`} tabindex="0" data-prev>‹ prev</a>
       : <span class="dim">‹ prev</span>}{'   '}<a href={indexHref} tabindex="0">return to index</a>{'   '}{next
@@ -84,7 +97,13 @@ const discogsNote = discogsId && {
   .stage { width: min(78ch, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 0.75rem; }
   .stage .album-heading { margin: 0.75em 0 0.25em; text-wrap: balance; }
   .blurb { margin: 0.25rem 0 0.5rem; text-wrap: balance; }
-  .copy-label, .more { margin: 0; }
+  .copy-label { margin: 0; }
+  .copies { margin: 0.25rem 0 0.5rem; }
+  .copies summary { cursor: pointer; list-style: none; width: fit-content; margin: 0 auto; }
+  .copies summary::-webkit-details-marker { display: none; }
+  .copies summary:focus-visible { background: CanvasText; color: Canvas; outline: none; }
+  .copies:not([open]) .when-open, .copies[open] .when-closed { display: none; }
+  .copies .blurb { margin-top: 0.5rem; }
   .record-bin { white-space: pre; margin: 0.5rem 0 0; }
   .record-bin .dim { color: GrayText; }
   /* Only where there is a touch screen to swipe. */
