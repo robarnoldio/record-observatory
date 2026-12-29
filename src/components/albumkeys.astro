@@ -1,11 +1,12 @@
 ---
-// Keys and swipes for an album page. `v` switches between the text and cover views. On the cover view (`flip`),
-// Space shows the next album and Shift+Space the previous, the arrow keys do the same, and on a touch screen a
-// swipe left shows the next album and a swipe right the previous, like flipping through a crate.
+// Keys and swipes for an album page. `v` switches between the text and cover views. On a touch screen a swipe
+// left shows the next album and a swipe right the previous (`swipe`, on both views). On the cover view (`flip`,
+// which includes `swipe`) Space also shows the next album and Shift+Space the previous, and the arrow keys do
+// the same, like flipping through a crate. The text view is long, so Space stays a scroll key there.
 // A focused link, button or dialog keeps its own keys (Shell.astro already makes Space activate a focused link).
-const { flip = false } = Astro.props;
+const { flip = false, swipe = flip } = Astro.props;
 ---
-<div hidden data-album-keys data-flip={flip ? 'true' : 'false'}></div>
+<div hidden data-album-keys data-flip={flip ? 'true' : 'false'} data-swipe={swipe ? 'true' : 'false'}></div>
 <script>
   const marker = () => document.querySelector<HTMLElement>('[data-album-keys]');
   const click = (selector: string) => document.querySelector<HTMLElement>(selector)?.click();
@@ -34,7 +35,7 @@ const { flip = false } = Astro.props;
   };
   document.addEventListener('touchstart', event => {
     const touch = event.touches[0];
-    start = marker()?.dataset.flip === 'true' && event.touches.length === 1 && !scrollsSideways(event.target)
+    start = marker()?.dataset.swipe === 'true' && event.touches.length === 1 && !scrollsSideways(event.target)
       ? { x: touch.clientX, y: touch.clientY, time: event.timeStamp } : null;
   }, { passive: true });
   document.addEventListener('touchend', event => {

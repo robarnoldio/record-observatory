@@ -89,12 +89,13 @@ const { credits, groupArt } = coverCredits(covers);
         </section>
       ))}
       <nav class="record-bin" aria-label="Flip through the record bin">{prev
-        ? <a href={prev.href} title={prev.title} aria-label={`Previous album: ${prev.title}`} tabindex="0">‹ prev</a>
+        ? <a href={prev.href} title={prev.title} aria-label={`Previous album: ${prev.title}`} tabindex="0" data-prev>‹ prev</a>
         : <span class="dim">‹ prev</span>}{'   '}<a href={indexHref} tabindex="0">return to index</a>{'   '}{next
-        ? <a href={next.href} title={next.title} aria-label={`Next album: ${next.title}`} tabindex="0">next ›</a>
+        ? <a href={next.href} title={next.title} aria-label={`Next album: ${next.title}`} tabindex="0" data-next>next ›</a>
         : <span class="dim">next ›</span>}</nav>
+      <p class="swipe-hint" aria-hidden="true">swipe left or right for the next album</p>
       <AlbumFooter exportDateString={exportDateString} credits={credits} groupArt={groupArt} />
-      <AlbumKeys />
+      <AlbumKeys swipe />
 </AlbumTextLayout>
 <style>
   /* Each credit group is a box: its top border is the toggle, its bottom border counts the people. */
@@ -119,4 +120,7 @@ const { credits, groupArt } = coverCredits(covers);
   @media (max-width: 48rem) { .copy-details { grid-template-columns: minmax(0, 1fr); } .cover-slot { order: -1; margin-bottom: 0.5rem; } }
   .record-bin { white-space: pre; margin: 1.25rem 0 0; }
   .record-bin .dim { color: GrayText; }
+  /* Only where there is a touch screen to swipe. */
+  .swipe-hint { display: none; margin: 0.25rem 0 0; color: GrayText; }
+  @media (pointer: coarse) { .swipe-hint { display: block; } }
 </style>
