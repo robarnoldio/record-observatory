@@ -1,6 +1,6 @@
 ---
 // Keys and swipes for an album page. `v` switches between the text and cover views. On a touch screen a swipe
-// left shows the next album and a swipe right the previous (`swipe`, on both views). On the cover view (`flip`,
+// left shows the next album and a swipe right the previous (`swipe`, on both views), and a swipe up (from the end of the page) returns to the index. On the cover view (`flip`,
 // which includes `swipe`) Space also shows the next album and Shift+Space the previous, and the arrow keys do
 // the same, like flipping through a crate. The text view is long, so Space stays a scroll key there.
 // A focused link, button or dialog keeps its own keys (Shell.astro already makes Space activate a focused link).
@@ -26,7 +26,8 @@ const { flip = false, swipe = flip } = Astro.props;
   // A swipe is one finger, mostly sideways, far enough and quick enough. It is ignored while the page is
   // pinch-zoomed (the finger is panning) and on anything that scrolls sideways itself (a long footer line).
   const SWIPE_MIN = 60, SWIPE_MAX_MS = 800;
-  let start: { x: number; y: number; time: number } | null = null;
+  // A swipe up shows the index, but only when the page was already scrolled to its end (otherwise it is a scroll).
+  let start: { x: number; y: number; time: number; atEnd: boolean } | null = null;
   const scrollsSideways = (node: EventTarget | null) => {
     for (let el = node instanceof Element ? node : null; el; el = el.parentElement) {
       if (el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
@@ -36,7 +37,7 @@ const { flip = false, swipe = flip } = Astro.props;
   document.addEventListener('touchstart', event => {
     const touch = event.touches[0];
     start = marker()?.dataset.swipe === 'true' && event.touches.length === 1 && !scrollsSideways(event.target)
-      ? { x: touch.clientX, y: touch.clientY, time: event.timeStamp } : null;
+      ? { x: touch.clientX, y: touch.clientY, time: event.timeStamp, atEnd: window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2 } : null;
   }, { passive: true });
   document.addEventListener('touchend', event => {
     const from = start;
@@ -44,7 +45,9 @@ const { flip = false, swipe = flip } = Astro.props;
     if (!from || (window.visualViewport?.scale ?? 1) > 1.01) return;
     const touch = event.changedTouches[0];
     const dx = touch.clientX - from.x, dy = touch.clientY - from.y;
-    if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < 1.5 * Math.abs(dy) || event.timeStamp - from.time > SWIPE_MAX_MS) return;
+    if (event.timeStamp - from.time > SWIPE_MAX_MS) return;
+    if (dy < -SWIPE_MIN && Math.abs(dy) >= 1.5 * Math.abs(dx)) { if (from.atEnd) click('[data-index]'); return; }
+    if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
     click(dx < 0 ? '[data-next]' : '[data-prev]');
   }, { passive: true });
 </script>

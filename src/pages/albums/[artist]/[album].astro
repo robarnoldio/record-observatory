@@ -35,6 +35,10 @@ const heading = headingLine(album.artist, album.title, siblingTitles);
 // Each copy's own cover when its release has one (pressings differ); otherwise the album's.
 const covers = album.copies.map(copy => coverFor(copy.release_id) ?? albumCover(album));
 const { credits, groupArt } = coverCredits(covers);
+// One cover per page unless the copies really have different art (none do today); then each copy shows its own.
+const sameCover = covers.every(cover => cover?.src === covers[0]?.src);
+const showCover = index => index === 0 || !sameCover;
+const discogsHref = copy => /^[1-9]\d*$/.test(copy.release_id ?? '') ? `https://www.discogs.com/release/${copy.release_id}` : null;
 // With more than two copies the page would repeat the tracklist and credits for each one. Copy 1 keeps them; the
 // others get just what distinguishes a pressing (the details, the cover and the notes).
 const condensed = index => album.copies.length > 2 && index > 0;
@@ -46,7 +50,7 @@ const condensed = index => album.copies.length > 2 && index > 0;
       {album.copies.map((copy, index) => (
         <section aria-labelledby={`copy-${index + 1}`}>
           <AlbumTextDivider id={`copy-${index + 1}`} title={`owned copy ${index + 1}`} stats={`${index + 1} of ${album.copies.length}`} flags={copyFlags(copy)} />
-          <div class="copy-details">
+          <div class:list={['copy-details', { 'no-cover': !showCover(index) }]}>
           <dl>
             <dt>Artist credit</dt><dd>{displayArtist(copy.Artist)}</dd>
             <dt>Title</dt><dd>{copy.Title}</dd>
@@ -59,10 +63,11 @@ const condensed = index => album.copies.length > 2 && index > 0;
             <dt>Sleeve condition</dt><dd>{valueOrUnknown(copy['Collection Sleeve Condition'])}</dd>
             {copy['Collection Source']?.trim() && <><dt>Source</dt><dd>{copy['Collection Source'].trim()}</dd></>}
             <dt>Location</dt><dd>{valueOrUnknown(copy.CollectionFolder)}</dd>
+            {!showCover(index) && discogsHref(copy) && <><dt>Discogs</dt><dd><a href={discogsHref(copy)} target="_blank" rel="noopener noreferrer" tabindex="0">View this release on Discogs ↗<span class="visually-hidden"> (opens in a new tab)</span></a></dd></>}
           </dl>
-          <div class="cover-slot"><Cover cover={covers[index]} label={`${album.artist} — ${album.title}`}>{/^[1-9]\d*$/.test(copy.release_id ?? '') && (
+          {showCover(index) && <div class="cover-slot"><Cover cover={covers[index]} label={`${album.artist} — ${album.title}`}>{/^[1-9]\d*$/.test(copy.release_id ?? '') && (
               <p class="discogs"><a href={`https://www.discogs.com/release/${copy.release_id}`} target="_blank" rel="noopener noreferrer" tabindex="0">View this release on Discogs ↗<span class="visually-hidden"> (opens in a new tab)</span></a></p>
-            )}</Cover></div>
+            )}</Cover></div>}
           </div>
           {!condensed(index) && tracklistBoxes(tracklistSides(enrichmentFor(copy)?.tracks)).map(box => (
             <div class="tracklist" role="group" aria-label="Tracklist">
@@ -92,10 +97,10 @@ const condensed = index => album.copies.length > 2 && index > 0;
       ))}
       <nav class="record-bin" aria-label="Flip through the record bin">{prev
         ? <a href={prev.href} title={prev.title} aria-label={`Previous album: ${prev.title}`} tabindex="0" data-prev>‹ prev</a>
-        : <span class="dim">‹ prev</span>}{'   '}<a href={indexHref} tabindex="0">return to index</a>{'   '}{next
+        : <span class="dim">‹ prev</span>}{'   '}<a href={indexHref} tabindex="0" data-index>return to index</a>{'   '}{next
         ? <a href={next.href} title={next.title} aria-label={`Next album: ${next.title}`} tabindex="0" data-next>next ›</a>
         : <span class="dim">next ›</span>}</nav>
-      <p class="swipe-hint" aria-hidden="true">swipe left or right for the next album</p>
+      <p class="swipe-hint" aria-hidden="true">swipe left or right to flip · swipe up at the end for the index</p>
       <AlbumFooter exportDateString={exportDateString} credits={credits} groupArt={groupArt} />
       <AlbumKeys swipe />
 </AlbumTextLayout>
@@ -117,6 +122,7 @@ const condensed = index => album.copies.length > 2 && index > 0;
   /* The details block has a third column for the cover: a 250px slot whose right edge lines up with the 78-column frame. Swap it to the left with
      `order: -1` on .cover-slot. Below 48rem it stacks above the details. */
   .copy-details { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 0 2ch; align-items: start; width: min(78ch, 100%); }
+  .copy-details.no-cover { grid-template-columns: minmax(0, 1fr); }
   .copy-details dl { margin-top: 0; }
   .discogs { margin: 0.5rem 0 0; }
   @media (max-width: 48rem) { .copy-details { grid-template-columns: minmax(0, 1fr); } .cover-slot { order: -1; margin-bottom: 0.5rem; } }
