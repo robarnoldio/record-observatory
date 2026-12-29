@@ -35,7 +35,7 @@ const covers = album.copies.map(copy => coverFor(copy.release_id) ?? albumCover(
 const credits = [...new Set(covers.map(cover => cover?.credit).filter(Boolean))];
 const groupArt = covers.some(cover => cover?.kind === 'release-group');
 ---
-<AlbumTextLayout title={`${album.artist} — ${album.title}`} dashboardTypography navTabbable={false}>
+<AlbumTextLayout title={`${album.artist} — ${album.title}`} dashboardTypography navTabbable={false} showStats={false}>
       <p class="album-heading">{heading.shortened
         ? <><span aria-hidden="true">{heading.text}</span><span class="visually-hidden">{heading.full}</span></>
         : heading.text}</p>

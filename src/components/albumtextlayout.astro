@@ -2,7 +2,7 @@
 import { loadAlbumPages } from '../lib/albums.js';
 import AlbumStatsField from './albumstatsfield.astro';
 import Shell from '../layouts/Shell.astro';
-const { title, dashboardTypography = false, navTabbable = true, statLines: customLines } = Astro.props;
+const { title, dashboardTypography = false, navTabbable = true, statLines: customLines, showStats = true } = Astro.props;
 const { albums, artistCount, copyCount, exportDateString } = loadAlbumPages();
 const exportDate = new Date(exportDateString);
 const asOf = Number.isNaN(exportDate.getTime()) ? exportDateString
@@ -15,7 +15,7 @@ const statLines = customLines ?? [
 ---
 <Shell title={`${title} | Record Observatory`} navTabbable={navTabbable}>
     <main class:list={{ 'dashboard-typography': dashboardTypography }}>
-      <AlbumStatsField lines={statLines} />
+      {showStats && <AlbumStatsField lines={statLines} />}
       <slot />
     </main>
 </Shell>
