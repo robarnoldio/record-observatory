@@ -265,18 +265,23 @@ image belongs to which release.
   (`<AlbumKeys swipe />`), with the same rules and a hint on touch devices. Space and the arrow keys stay scroll
   keys there, since the page is long.
 - **Cover view** (`/albums/<artist>/<album>/cover/`, `src/pages/albums/[artist]/[album]/cover.astro`): a second
-  page per album for flipping through the collection like a crate: the 500 px cover, centered in the 78-column
-  frame, with a short block under it (year and original year, label and catalog number, format flags, the
-  condition when known; at most two copies, the rest point at the text view) and no tracks or credits. The
-  `[TEXT] :: COVER` toggle links the two views. It lives in the nav (below).
-  Prev and next stay in the view you are in, and return to index goes to the index. The Discogs link is in the
-  nav's rule (`discogs`, the first copy's release), and is the first Tab stop, so the order is the same as the
-  text view (Discogs, prev, return to index, next); the toggle is a mouse target. Keys (`albumkeys.astro`): `v`
+  page per album for flipping through the collection like a crate, laid out like a terminal screen so nothing
+  moves between albums. It starts at the nav's left edge; the rows under the cover are indented 4 columns
+  (the closing rule is not), and each row is cut to 74 columns by `src/lib/coverrows.js`: (1) `artist :: title` (`headingLine`), (2) `year :: label :: catalog#`
+  (copy 1; the catalog number goes first, then the label is shortened), (3) format flags and conditions (the last
+  items drop first), (4) `[+] N copies` when there are two or more (a `<details>`; the list pushes the rows below it and the closing rule down; Esc closes it), (5) blank, and (6) a closing rule that shuts the nav box: `╚═══════ exported dec 15 :: cover art o--> MusicBrainz (*) <--o ═════════════╝` (the text starts at a fixed column; the closing run of `═` takes up the slack, and `(*)` is left out when the art is this pressing's)
+  (the `(*)` means the art may be from another pressing). No tracks or credits. The `[TEXT] :: COVER` toggle
+  links the two views. It lives in the nav (below).
+  There is no visible prev/next row: visually hidden links (out of the Tab order) carry `data-prev`, `data-next` and
+  `data-index` for the keys and swipes, and stay in the view you are in. The Discogs link is in the nav's rule
+  (`discogs`, the first copy's release) and is the only Tab stop besides the copies toggle; the view toggle is a mouse target. Keys (`albumkeys.astro`): `v`
   switches view on either page; on the cover view Space shows the next album, Shift+Space the previous, and
-  the arrow keys do the same, whenever no link, button or dialog has focus, and on a touch screen a swipe left
+  the arrow keys do the same, whenever no link, button or dialog has focus. On a touch screen a swipe left
   shows the next album and a swipe right the previous (one finger, at least 60 px and mostly sideways, ignored
-  while pinch-zoomed or on a line that scrolls sideways; a dim hint appears only on touch devices) (a focused link keeps Shell's
-  Space-activates-link rule). The index and the other pages still link to the text view.
+  while pinch-zoomed or on a line that scrolls sideways), and a swipe up goes to the index, but only when the page
+  was already scrolled to its end (otherwise it is a scroll). The text view shows a dim hint on touch devices;
+  the cover view has none (a focused link keeps Shell's Space-activates-link rule). The index and the other pages
+  still link to the text view.
 - **A subordinate row in the nav**: `Navigation` takes `through` (hide the tabs after that one) and `trail`
   (`{ segments, note }`), passed down through `Shell` and `AlbumTextLayout` as `navThrough` and `navTrail`. The
   bottom rule then carries on past the last tab, in the place the next tab would take, to column 78, with the

@@ -1,14 +1,16 @@
 ---
 // The cover view of an album page: a 500 px cover with a short description under it, for flipping through the
 // collection like a crate. The text view (../[album].astro) has everything else: tracks, credits, every copy.
+// The description is a fixed set of rows (heading, place, format, copies toggle, a blank, closing rule).
 import { displayArtist, loadAlbumPages } from '../../../../lib/albums.js';
 import { formatIndicators } from '../../../../lib/formats.js';
 import { headingLine } from '../../../../lib/text.js';
+import { closingRule, fitList, placeLine, ROW_WIDTH } from '../../../../lib/coverrows.js';
+import { loadLpCollection } from '../../../../lib/collection.js';
 import { enrichmentFor, originalYear } from '../../../../lib/enrichment.js';
 import { albumCover, checkOverrides, coverCredits, coverFor } from '../../../../lib/covers.js';
 import AlbumTextLayout from '../../../../components/albumtextlayout.astro';
 import { viewToggleTrail } from '../../../../lib/navtrail.js';
-import AlbumFooter from '../../../../components/albumfooter.astro';
 import AlbumKeys from '../../../../components/albumkeys.astro';
 import Cover from '../../../../components/cover.astro';
 
@@ -28,26 +30,26 @@ const indexHref = `/albums/#artist-${album.artistSlug}`;
 const siblingTitles = loadAlbumPages().albums
   .filter(other => other.artistKey === album.artistKey && other !== album)
   .map(other => other.title);
-const heading = headingLine(album.artist, album.title, siblingTitles);
+const heading = headingLine(album.artist, album.title, siblingTitles, ROW_WIDTH);
 const cover = coverFor(album.copies[0].release_id) ?? albumCover(album);
 const { credits, groupArt } = coverCredits([cover]);
 
-// One short block per copy: "1972 :: CTI Records :: CTI 6020", the format flags, the condition when it is known.
-// Up to two copies are described under the cover; with more, a [+] badge reveals them when clicked.
-const SHOWN_COPIES = 2;
-const crowded = album.copies.length > SHOWN_COPIES;
-const condition = value => value?.match(/\(([^)]+)\)/)?.[1] ?? (value && !/^unknown$/i.test(value.trim()) ? value.trim() : null);
-const blurbs = album.copies.map(copy => {
+const condition = value => (value?.match(/\(([^)]+)\)/)?.[1] ?? (value && !/^unknown$/i.test(value.trim()) ? value.trim() : null))?.replace(/^NM or M-$/, 'NM');
+// Every line under the cover has a fixed row and is cut to 74 columns (coverrows.js), so nothing moves between albums.
+const describe = copy => {
   const original = originalYear(enrichmentFor(copy), copy);
-  const year = copy.Released ? (original ? `${copy.Released} (orig. ${original})` : copy.Released) : null;
+  const released = /^[1-9]\d*$/.test(copy.Released ?? '') ? copy.Released : null; // Discogs uses 0 for unknown
+  const year = released ? (original ? `${released} (orig. ${original})` : released) : null;
   const labels = [...new Set((copy.Label ?? '').split(', ').filter(Boolean))].join(' / ');
   const media = condition(copy['Collection Media Condition']), sleeve = condition(copy['Collection Sleeve Condition']);
   return {
-    place: [year, labels, copy['Catalog#']].filter(Boolean).join(' :: '),
-    format: formatIndicators(copy.Format).join(' · '),
-    condition: [media && `media ${media}`, sleeve && `sleeve ${sleeve}`].filter(Boolean).join(' · '),
+    place: placeLine({ year, labels, catalog: copy['Catalog#'] }),
+    detail: fitList([...formatIndicators(copy.Format), media && `media ${media}`, sleeve && `sleeve ${sleeve}`]),
   };
-});
+};
+const copies = album.copies.map(describe);
+const { exportDateShort } = loadLpCollection();
+const closing = closingRule({ date: exportDateShort, credited: credits.length > 0, groupArt });
 const discogsId = album.copies.map(copy => copy.release_id).find(id => /^[1-9]\d*$/.test(id ?? ''));
 // The Discogs link sits in the nav's rule, first in the Tab order (the rest of the nav is out of it).
 const discogsNote = discogsId && {
@@ -55,58 +57,57 @@ const discogsNote = discogsId && {
   label: 'View this release on Discogs (opens in a new tab)', attrs: { target: '_blank', rel: 'noopener noreferrer' },
 };
 ---
-<AlbumTextLayout title={`${album.artist} — ${album.title}`} dashboardTypography navTabbable={false} showStats={false} navThrough="/albums/" navTrail={{ ...viewToggleTrail('cover', album.href, `${album.href}cover/`), note: discogsNote }}>
+<AlbumTextLayout title={`${album.artist} — ${album.title}`} dashboardTypography flush navTabbable={false} showStats={false} navThrough="/albums/" navTrail={{ ...viewToggleTrail('cover', album.href, `${album.href}cover/`), note: discogsNote }}>
   <div class="stage">
     <Cover cover={cover} size={500} label={`${album.artist} — ${album.title}`} />
-    <p class="album-heading">{heading.shortened
+    <div class="row">{heading.shortened
       ? <><span aria-hidden="true">{heading.text}</span><span class="visually-hidden">{heading.full}</span></>
-      : heading.text}</p>
-    {crowded && (
+      : heading.text}</div>
+    <div class="row">{copies[0].place}</div>
+    <div class="row">{copies[0].detail}</div>
+    <div class="row copies-row">{copies.length > 1 && (
       <details class="copies">
-        <summary tabindex="0"><span aria-hidden="true">[<span class="when-closed">+</span><span class="when-open">-</span>] </span>{album.copies.length} copies<span class="visually-hidden"> owned, show details</span></summary>
-        {blurbs.map((blurb, index) => (
+        <summary tabindex="0"><span aria-hidden="true">[<span class="when-closed">+</span><span class="when-open">-</span>] </span>{copies.length} copies<span class="visually-hidden"> owned, show details</span></summary>
+        <div class="copy-list">{copies.map((copy, index) => (
           <div class="blurb">
-            <div class="copy-label">copy {index + 1} of {album.copies.length}</div>
-            {blurb.place && <div>{blurb.place}</div>}
-            {blurb.format && <div>{blurb.format}</div>}
-            {blurb.condition && <div>{blurb.condition}</div>}
+            <div>copy {index + 1} of {copies.length}</div>
+            <div>{copy.place}</div>
+            <div>{copy.detail}</div>
           </div>
-        ))}
+        ))}</div>
       </details>
-    )}
-    {!crowded && blurbs.map((blurb, index) => (
-      <div class="blurb">
-        {album.copies.length > 1 && <div class="copy-label">copy {index + 1} of {album.copies.length}</div>}
-        {blurb.place && <div>{blurb.place}</div>}
-        {blurb.format && <div>{blurb.format}</div>}
-        {blurb.condition && <div>{blurb.condition}</div>}
-      </div>
-    ))}
-    <nav class="record-bin" aria-label="Flip through the record bin">{prev
-      ? <a href={prev.href} title={prev.title} aria-label={`Previous album: ${prev.title}`} tabindex="0" data-prev>‹ prev</a>
-      : <span class="dim">‹ prev</span>}{'   '}<a href={indexHref} tabindex="0">return to index</a>{'   '}{next
-      ? <a href={next.href} title={next.title} aria-label={`Next album: ${next.title}`} tabindex="0" data-next>next ›</a>
-      : <span class="dim">next ›</span>}</nav>
-    <p class="swipe-hint" aria-hidden="true">swipe left or right to flip</p>
+    )}</div>
+    <div class="row"></div>
+    <!-- No visible flip row: the keys, arrows and swipes click these (albumkeys.astro). They are out of the Tab order. -->
+    <nav class="visually-hidden" aria-label="Flip through the record bin">{prev
+      ? <a href={prev.href} aria-label={`Previous album: ${prev.title}`} tabindex="-1" data-prev>previous</a> : null}{' '}<a href={indexHref} tabindex="-1" data-index>return to index</a>{' '}{next
+      ? <a href={next.href} aria-label={`Next album: ${next.title}`} tabindex="-1" data-next>next</a> : null}</nav>
+    <footer class="row closing"><span aria-hidden="true">{closing.lead}</span>{closing.parts.map(part => part.link
+      ? <a href={credits[0]} target="_blank" rel="noopener noreferrer" tabindex="-1">{part.text}<span class="visually-hidden"> (opens in a new tab)</span></a>
+      : part.decorative ? <span aria-hidden="true">{part.text}</span>
+      : part.note ? <span title="This art may be from another pressing">{part.text}<span class="visually-hidden">, the art may be from another pressing</span></span>
+      : part.text)}<span aria-hidden="true">{closing.tail}</span></footer>
   </div>
-  <AlbumFooter exportDateString={exportDateString} credits={credits} groupArt={groupArt} />
   <AlbumKeys flip />
 </AlbumTextLayout>
 <style>
-  /* Centered in the 78-column frame. */
-  .stage { width: min(78ch, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 0.75rem; }
-  .stage .album-heading { margin: 0.75em 0 0.25em; text-wrap: balance; }
-  .blurb { margin: 0.25rem 0 0.5rem; text-wrap: balance; }
-  .copy-label { margin: 0; }
-  .copies { margin: 0.25rem 0 0.5rem; }
-  .copies summary { cursor: pointer; list-style: none; width: fit-content; margin: 0 auto; }
+  /* Flush left, under the nav: the closing rule shuts the nav's box, and everything between the two is indented 4
+     columns. Every row is one line high and cut to 74 columns, so the rows never move. */
+  .stage { width: 78ch; max-width: 100%; margin-top: 0.75rem; }
+  .stage > :not(.closing) { margin-left: 4ch; width: 74ch; max-width: calc(100% - 4ch); }
+  .row { height: 1lh; white-space: pre; overflow: hidden; margin: 0; }
+  .stage > :global(figure.cover) { margin: 0 0 1lh; width: 500px; max-width: 100%; }
+  /* The copies toggle opens a list that pushes the rows below it (and the closing rule) down. */
+  .copies-row { height: auto; min-height: 1lh; overflow: visible; }
+  .copies summary { cursor: pointer; list-style: none; width: fit-content; }
   .copies summary::-webkit-details-marker { display: none; }
   .copies summary:focus-visible { background: CanvasText; color: Canvas; outline: none; }
   .copies:not([open]) .when-open, .copies[open] .when-closed { display: none; }
-  .copies .blurb { margin-top: 0.5rem; }
-  .record-bin { white-space: pre; margin: 0.5rem 0 0; }
-  .record-bin .dim { color: GrayText; }
-  /* Only where there is a touch screen to swipe. */
-  .swipe-hint { display: none; margin: 0.5rem 0 0; color: GrayText; }
-  @media (pointer: coarse) { .swipe-hint { display: block; } }
+  .blurb { margin-bottom: 0.5rem; overflow: hidden; }
+  .blurb > div { height: 1lh; overflow: hidden; }
 </style>
+<script>
+  // Esc folds the copies list.
+  const open = () => document.querySelector<HTMLDetailsElement>('details.copies[open]');
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') open()?.removeAttribute('open'); });
+  </script>

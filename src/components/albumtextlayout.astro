@@ -2,7 +2,7 @@
 import { loadAlbumPages } from '../lib/albums.js';
 import AlbumStatsField from './albumstatsfield.astro';
 import Shell from '../layouts/Shell.astro';
-const { title, dashboardTypography = false, navTabbable = true, statLines: customLines, showStats = true, navThrough = null, navTrail = null } = Astro.props;
+const { title, dashboardTypography = false, navTabbable = true, statLines: customLines, showStats = true, flush = false, navThrough = null, navTrail = null } = Astro.props;
 const { albums, artistCount, copyCount, exportDateString } = loadAlbumPages();
 const exportDate = new Date(exportDateString);
 const asOf = Number.isNaN(exportDate.getTime()) ? exportDateString
@@ -14,7 +14,7 @@ const statLines = customLines ?? [
 ];
 ---
 <Shell title={`${title} | Record Observatory`} navTabbable={navTabbable} navThrough={navThrough} navTrail={navTrail}>
-    <main class:list={{ 'dashboard-typography': dashboardTypography }}>
+    <main class:list={{ 'dashboard-typography': dashboardTypography, flush }}>
       {showStats && <AlbumStatsField lines={statLines} />}
       <slot />
     </main>
@@ -22,6 +22,8 @@ const statLines = customLines ?? [
 <style>
   body { font-family: monospace; font-size: 1rem; line-height: 1.15; margin: 8px; }
   main { max-width: 90ch; margin-left: 4rem; }
+  /* flush: the cover view starts at the nav's left edge. */
+  main.flush { margin-left: 0; }
   .dashboard-typography { font-size: 1rem; line-height: normal; }
   main :global(h1) { font: inherit; margin: 0.5rem 0; }
   main :global(.visually-hidden) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
