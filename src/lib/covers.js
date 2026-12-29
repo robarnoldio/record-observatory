@@ -46,3 +46,12 @@ export function checkOverrides(releaseIds, manual = overrides) {
     if (hash !== null && !HASH.test(hash)) throw new Error(`data/cover-overrides.json: ${id} needs a 16-character hex hash or null, got ${hash}`);
   }
 }
+
+// What an album page credits in its footer: the distinct MusicBrainz pages behind its covers, and whether any
+// cover is a release group's (the album's art, possibly from another pressing).
+export function coverCredits(covers) {
+  return {
+    credits: [...new Set(covers.map(cover => cover?.credit).filter(Boolean))],
+    groupArt: covers.some(cover => cover?.kind === 'release-group'),
+  };
+}

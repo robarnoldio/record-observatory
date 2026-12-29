@@ -1,0 +1,12 @@
+---
+// `.:: [TEXT] :: COVER ::.` the same current-view idiom as the catalog filter. Two static pages, one per view, so
+// paging with prev and next stays in the view you chose. The link is a mouse target; the keyboard way is `v`
+// (albumkeys.astro), so the Tab order of the album page does not change.
+const { view, textHref, coverHref } = Astro.props;
+---
+<nav class="view-toggle" aria-label="Page view">
+  <pre><span aria-hidden="true">.:: </span>{view === 'text' ? <span aria-current="page">[TEXT]</span> : <a href={textHref} tabindex="-1" data-view-toggle>&nbsp;TEXT&nbsp;</a>}<span aria-hidden="true"> :: </span>{view === 'cover' ? <span aria-current="page">[COVER]</span> : <a href={coverHref} tabindex="-1" data-view-toggle>&nbsp;COVER&nbsp;</a>}<span aria-hidden="true"> ::.</span></pre>
+</nav>
+<style>
+  .view-toggle pre { margin: 0.5rem 0 0; font: inherit; padding: 0 2ch; }
+</style>

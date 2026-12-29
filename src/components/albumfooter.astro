@@ -1,0 +1,16 @@
+---
+// The stepped footer of an album page: the export date, then the cover credit and a note when the art is an
+// album's rather than this pressing's. The last line takes the lower-left corner (stairPrefixes).
+import { stairPrefixes } from '../lib/frame.js';
+const { exportDateString, credits = [], groupArt = false } = Astro.props;
+const hasCredit = credits.length > 0;
+const prefixes = stairPrefixes(1 + (hasCredit ? 1 : 0) + (groupArt ? 1 : 0));
+const creditPrefix = prefixes[1], notePrefix = prefixes[hasCredit ? 2 : 1];
+---
+<footer>
+  <pre class="footer-stair"><span class="line"><span aria-hidden="true">{prefixes[0]}</span>Collection export :: {exportDateString}</span>{hasCredit && <span class="line"><span aria-hidden="true">{creditPrefix}</span>cover art :: Cover Art Archive {credits.map((credit, i) => <> <span aria-hidden="true">o--&gt; </span><a href={credit} target="_blank" rel="noopener noreferrer" tabindex="-1">MusicBrainz{credits.length > 1 ? ` ${i + 1}` : ''}<span class="visually-hidden"> (opens in a new tab)</span></a><span aria-hidden="true"> &lt;--o</span></>)}</span>}{groupArt && <span class="line"><span aria-hidden="true">{notePrefix}</span>this album art may be from another pressing</span>}</pre>
+</footer>
+<style>
+  .footer-stair { margin: 0; white-space: pre; overflow-x: auto; overflow-y: hidden; }
+  .footer-stair .line { display: block; }
+</style>

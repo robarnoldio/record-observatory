@@ -1,18 +1,22 @@
 ---
-// One cover slot, 250 x 250 whether the image loads, is missing or the covers host is down. Whatever the page
-// puts in the slot (the Discogs link) goes under the image. The credit is in the page footer.
-// Clicking the cover opens the 500 px image in a <dialog>; a click anywhere or Esc closes it. The click is a
-// mouse shortcut and not a Tab stop, so the album page's Tab order stays Discogs, prev, return, next.
-const { cover, label } = Astro.props;
+// One cover slot, square whether the image loads, is missing or the covers host is down. Whatever the page puts
+// in the slot (the Discogs link) goes under the image. The credit is in the page footer.
+// At 250 px, clicking the cover opens the 500 px image in a <dialog>; a click anywhere or Esc closes it. The
+// click is a mouse shortcut and not a Tab stop, so the album page's Tab order stays Discogs, prev, return, next.
+// At 500 px (the cover view) the image is already full size, so it does not zoom.
+const { cover, label, size = 250 } = Astro.props;
+const zoomable = size === 250;
 ---
-<figure class="cover">
+<figure class="cover" style={`--size: ${size}px`}>
   {cover
-    ? <>
-        <button type="button" class="cover-zoom" tabindex="-1" data-full={cover.src2x} aria-label="Enlarge cover">
-          <img src={cover.src} srcset={`${cover.src} 250w, ${cover.src2x} 500w`} sizes="250px" width="250" height="250" alt={`Cover: ${label}`} />
-        </button>
-        <dialog class="cover-full" aria-label={`Cover: ${label}`}><img alt="" /></dialog>
-      </>
+    ? zoomable
+      ? <>
+          <button type="button" class="cover-zoom" tabindex="-1" data-full={cover.src2x} aria-label="Enlarge cover">
+            <img src={cover.src} srcset={`${cover.src} 250w, ${cover.src2x} 500w`} sizes="250px" width="250" height="250" alt={`Cover: ${label}`} />
+          </button>
+          <dialog class="cover-full" aria-label={`Cover: ${label}`}><img alt="" /></dialog>
+        </>
+      : <img src={cover.src2x} width={size} height={size} alt={`Cover: ${label}`} />
     : <div class="cover-missing" aria-hidden="true">no cover</div>}
   <slot />
 </figure>
@@ -35,11 +39,11 @@ const { cover, label } = Astro.props;
   });
 </script>
 <style>
-  .cover { margin: 0; width: 250px; max-width: 100%; }
-  .cover img, .cover-missing { display: block; width: 250px; height: 250px; max-width: 100%; box-sizing: border-box; object-fit: contain; }
+  .cover { margin: 0; width: var(--size); max-width: 100%; }
+  .cover img, .cover-missing { display: block; width: var(--size); max-width: 100%; height: auto; aspect-ratio: 1; box-sizing: border-box; object-fit: contain; }
   .cover-missing { border: 1px solid CanvasText; display: grid; place-items: center; }
   .cover-zoom { all: unset; display: block; cursor: zoom-in; }
   .cover-full { padding: 0; border: 1px solid CanvasText; background: Canvas; max-width: 95vw; max-height: 95vh; cursor: zoom-out; }
   .cover-full::backdrop { background: rgb(0 0 0 / 0.6); }
-  .cover-full img { display: block; width: auto; height: auto; max-width: 95vw; max-height: 95vh; object-fit: contain; }
+  .cover-full img { display: block; width: auto; height: auto; max-width: 95vw; max-height: 95vh; aspect-ratio: auto; object-fit: contain; }
 </style>

@@ -8,9 +8,11 @@ import { creditGroups, loadPeoplePages, roleColumn } from '../../../lib/people.j
 import TrackLine from '../../../components/trackline.astro';
 import TrackBorder from '../../../components/trackborder.astro';
 import AlbumTextDivider from '../../../components/albumtextdivider.astro';
-import { stairPrefixes } from '../../../lib/frame.js';
 import Cover from '../../../components/cover.astro';
-import { albumCover, checkOverrides, coverFor } from '../../../lib/covers.js';
+import AlbumFooter from '../../../components/albumfooter.astro';
+import AlbumKeys from '../../../components/albumkeys.astro';
+import AlbumViewToggle from '../../../components/albumviewtoggle.astro';
+import { albumCover, checkOverrides, coverCredits, coverFor } from '../../../lib/covers.js';
 
 export function getStaticPaths() {
   const { albums, exportDateString } = loadAlbumPages();
@@ -32,10 +34,10 @@ const people = loadPeoplePages();
 const heading = headingLine(album.artist, album.title, siblingTitles);
 // Each copy's own cover when its release has one (pressings differ); otherwise the album's.
 const covers = album.copies.map(copy => coverFor(copy.release_id) ?? albumCover(album));
-const credits = [...new Set(covers.map(cover => cover?.credit).filter(Boolean))];
-const groupArt = covers.some(cover => cover?.kind === 'release-group');
+const { credits, groupArt } = coverCredits(covers);
 ---
 <AlbumTextLayout title={`${album.artist} — ${album.title}`} dashboardTypography navTabbable={false} showStats={false}>
+      <AlbumViewToggle view="text" textHref={album.href} coverHref={`${album.href}cover/`} />
       <p class="album-heading">{heading.shortened
         ? <><span aria-hidden="true">{heading.text}</span><span class="visually-hidden">{heading.full}</span></>
         : heading.text}</p>
@@ -91,13 +93,8 @@ const groupArt = covers.some(cover => cover?.kind === 'release-group');
         : <span class="dim">‹ prev</span>}{'   '}<a href={indexHref} tabindex="0">return to index</a>{'   '}{next
         ? <a href={next.href} title={next.title} aria-label={`Next album: ${next.title}`} tabindex="0">next ›</a>
         : <span class="dim">next ›</span>}</nav>
-      <footer>
-        <pre class="footer-stair">{(lines => lines.map((line, i) => <span class="line"><span aria-hidden="true">{stairPrefixes(lines.length)[i]}</span>{line}</span>))([
-          <>Collection export :: {exportDateString}</>,
-          ...(credits.length > 0 ? [<>cover art :: Cover Art Archive {credits.map((credit, i) => <> <span aria-hidden="true">o--&gt; </span><a href={credit} target="_blank" rel="noopener noreferrer" tabindex="-1">MusicBrainz{credits.length > 1 ? ` ${i + 1}` : ''}<span class="visually-hidden"> (opens in a new tab)</span></a><span aria-hidden="true"> &lt;--o</span></>)}</>] : []),
-          ...(groupArt ? [<>this album art may be from another pressing</>] : []),
-        ])}</pre>
-      </footer>
+      <AlbumFooter exportDateString={exportDateString} credits={credits} groupArt={groupArt} />
+      <AlbumKeys />
 </AlbumTextLayout>
 <style>
   /* Each credit group is a box: its top border is the toggle, its bottom border counts the people. */
@@ -119,9 +116,6 @@ const groupArt = covers.some(cover => cover?.kind === 'release-group');
   .copy-details { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 0 2ch; align-items: start; width: min(78ch, 100%); }
   .copy-details dl { margin-top: 0; }
   .discogs { margin: 0.5rem 0 0; }
-  /* A stepped footer in the frame's box-drawing idiom. */
-  .footer-stair { margin: 0; white-space: pre; overflow-x: auto; overflow-y: hidden; }
-  .footer-stair .line { display: block; }
   @media (max-width: 48rem) { .copy-details { grid-template-columns: minmax(0, 1fr); } .cover-slot { order: -1; margin-bottom: 0.5rem; } }
   .record-bin { white-space: pre; margin: 1.25rem 0 0; }
   .record-bin .dim { color: GrayText; }

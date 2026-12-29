@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { albumCover, checkOverrides, coverFor, coverUrl } from './covers.js';
+import { albumCover, checkOverrides, coverCredits, coverFor, coverUrl } from './covers.js';
 import { loadLpCollection } from './collection.js';
 import synced_data from '../../data/covers.json' with { type: 'json' };
 
@@ -45,4 +45,11 @@ test('every release id in the data files is in the collection', () => {
   const stale = Object.keys(synced_data).filter(id => !ids.has(id));
   assert.deepEqual(stale, []);
   assert.doesNotThrow(() => checkOverrides([...ids]));
+});
+
+test('the footer credits each distinct MusicBrainz page once and notes release-group art', () => {
+  const a = coverFor('11', synced, {}), b = coverFor('12', synced, {});
+  assert.deepEqual(coverCredits([a, a, b, null]), { credits: [a.credit, b.credit], groupArt: true });
+  assert.deepEqual(coverCredits([b, null]), { credits: [b.credit], groupArt: false });
+  assert.deepEqual(coverCredits([null]), { credits: [], groupArt: false });
 });

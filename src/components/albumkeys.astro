@@ -1,0 +1,21 @@
+---
+// Keys for an album page. `v` switches between the text and cover views. On the cover view (`flip`), Space shows
+// the next album and Shift+Space the previous, and the arrow keys do the same, like flipping through a crate.
+// A focused link, button or dialog keeps its own keys (Shell.astro already makes Space activate a focused link).
+const { flip = false } = Astro.props;
+---
+<div hidden data-album-keys data-flip={flip ? 'true' : 'false'}></div>
+<script>
+  document.addEventListener('keydown', event => {
+    const marker = document.querySelector<HTMLElement>('[data-album-keys]');
+    if (!marker || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('a[href], button, input, textarea, select, summary, dialog')) return;
+    const click = (selector: string) => document.querySelector<HTMLElement>(selector)?.click();
+    if (event.key === 'v') return click('[data-view-toggle]');
+    if (marker.dataset.flip !== 'true') return;
+    if (event.key === ' ') { event.preventDefault(); click(event.shiftKey ? '[data-prev]' : '[data-next]'); }
+    else if (event.key === 'ArrowRight') click('[data-next]');
+    else if (event.key === 'ArrowLeft') click('[data-prev]');
+  });
+</script>

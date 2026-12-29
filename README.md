@@ -261,3 +261,13 @@ image belongs to which release.
   (mouse only, so the Tab order is unchanged). An album without a cover gets a bordered "no cover" box of the
   same size. The credit is a stepped footer (`stairPrefixes()` in `frame.js`) with a MusicBrainz link, and it
   says so when the art is a release group's and may be another pressing.
+- **Cover view** (`/albums/<artist>/<album>/cover/`, `src/pages/albums/[artist]/[album]/cover.astro`): a second
+  page per album for flipping through the collection like a crate: the 500 px cover, centered in the 78-column
+  frame, with a short block under it (year and original year, label and catalog number, format flags, the
+  condition when known; at most two copies, the rest point at the text view) and no tracks or credits. The
+  `.:: [TEXT] :: COVER ::.` toggle at the top of both views links to the other (`albumviewtoggle.astro`).
+  Prev and next stay in the view you are in, and return to index goes to the index. Tab order is the same as the
+  text view (Discogs, prev, return to index, next); the toggle is a mouse target. Keys (`albumkeys.astro`): `v`
+  switches view on either page; on the cover view Space shows the next album, Shift+Space the previous, and
+  the arrow keys do the same, whenever no link, button or dialog has focus (a focused link keeps Shell's
+  Space-activates-link rule). The index and the other pages still link to the text view.
