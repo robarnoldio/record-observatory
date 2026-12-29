@@ -9,6 +9,7 @@ import path from 'node:path';
 import Shell from '../layouts/Shell.astro';
 import { loadAlbumPages } from '../lib/albums.js';
 import { buildLabelPages } from '../lib/labels.js';
+import { loadPeoplePages } from '../lib/people.js';
 import { fillTo, frameFooter, FRAME_WIDTH } from '../lib/frame.js';
 
 const { albums } = loadAlbumPages();
@@ -16,11 +17,13 @@ const artistPages = fs.readdirSync(path.resolve('reference'))
   .filter(name => name.endsWith('.json'))
   .map(name => name.replace(/\.json$/, ''));
 const labelPages = buildLabelPages(albums).map(label => [label.slug, label.name]);
+const peoplePages = loadPeoplePages().map(person => [person.slug, person.name]);
 // [href, artist, title] per album; hrefs carry both slugs, so they aren't repeated.
 const index = {
   albums: albums.map(album => [album.href, album.artist, album.title]),
   artists: artistPages,
   labels: labelPages,
+  people: peoplePages,
 };
 const heading = '╔══ 404 · not in the crates ';
 const header = fillTo(heading, '╗', FRAME_WIDTH, '═');
@@ -36,7 +39,7 @@ const header = fillTo(heading, '╗', FRAME_WIDTH, '═');
       </div>
       <p>Album pages can move when artists are regrouped or titles change. If you scanned a sleeve
         insert, its code may be out of date and the insert may need reprinting.</p>
-      <p>Browse instead: <a href="/albums/" tabindex="0">LP ALBUMS</a> · <a href="/artists/" tabindex="0">ARTISTS</a> · <a href="/labels/" tabindex="0">LABELS</a></p>
+      <p>Browse instead: <a href="/albums/" tabindex="0">LP ALBUMS</a> · <a href="/artists/" tabindex="0">ARTISTS</a> · <a href="/labels/" tabindex="0">LABELS</a> · <a href="/people/" tabindex="0">PEOPLE</a></p>
     </div>
     <pre class="nf-frame" aria-hidden="true">{frameFooter()}</pre>
   </section>
@@ -46,7 +49,7 @@ const header = fillTo(heading, '╗', FRAME_WIDTH, '═');
 <script>
   import { headingLine, shorten, SLOT } from '../lib/text.js';
 
-  type Index = { albums: [string, string, string][]; artists: string[]; labels: [string, string][] };
+  type Index = { albums: [string, string, string][]; artists: string[]; labels: [string, string][]; people: [string, string][] };
   const index: Index = JSON.parse(document.querySelector('[data-index]')!.textContent!);
   const missing = decodeURIComponent(location.pathname);
   document.querySelector('[data-path]')!.textContent = shorten(missing, SLOT - ' isn\'t here.'.length);
@@ -88,6 +91,11 @@ const header = fillTo(heading, '╗', FRAME_WIDTH, '═');
     for (const [slug, name] of index.labels) {
       const score = overlap(words(first), words(slug));
       if (score >= 0.3) suggestions.push({ href: `/labels/${slug}/`, text: name, score });
+    }
+  } else if (section === 'people' && first) {
+    for (const [slug, name] of index.people) {
+      const score = overlap(words(first), words(slug));
+      if (score >= 0.3) suggestions.push({ href: `/people/${slug}/`, text: name, score });
     }
   }
 

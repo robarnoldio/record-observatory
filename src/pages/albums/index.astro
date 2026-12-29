@@ -30,7 +30,7 @@ const initials = [...artists.values()].map(entries => artistInitial(entries[0].a
     <YearPicker counts={counts} unknown={unknown} />
   </div>
   <br />
-  <p class="label-links">labels: {labelPages.map(label => <Fragment><a href={`/labels/${label.slug}/`} tabindex="0">{label.short}</a>{' · '}</Fragment>)}<a href="/labels/" tabindex="0">all labels</a></p>
+  <p class="label-links">labels: {labelPages.map(label => <Fragment><a href={`/labels/${label.slug}/`} tabindex="0">{label.short}</a>{' · '}</Fragment>)}<a href="/labels/" tabindex="0">all labels</a> · <a href="/people/" tabindex="0">people</a></p>
   <div data-bin="artist">
   {Array.from(artists.values(), (entries, index) => (
     <section id={`artist-${entries[0].artistSlug}`} data-letter={initials[index]}>

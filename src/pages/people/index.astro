@@ -1,0 +1,25 @@
+---
+import { loadPeoplePages } from '../../lib/people.js';
+import { SLOT, leaderGap, shorten } from '../../lib/text.js';
+import AlbumTextLayout from '../../components/albumtextlayout.astro';
+import AlbumTextDivider from '../../components/albumtextdivider.astro';
+
+// Biggest first (ties by name): who shows up most across the collection.
+const people = loadPeoplePages();
+const count = person => `${person.entries.length} ${person.entries.length === 1 ? 'album' : 'albums'}`;
+---
+<AlbumTextLayout title="People" dashboardTypography>
+  <h1 class="visually-hidden">People</h1>
+  <p class="label-nav"><a href="/albums/" tabindex="0">‹ all albums</a></p>
+  <AlbumTextDivider title="people" stats={`${people.length} people`}>
+    <ul class="album-links year-rows">{people.map(person => {
+      // Name (the link), then their most common role, then the album count at the right.
+      const role = ` · ${shorten(person.topRole, 24)}`;
+      const name = shorten(person.name, SLOT - role.length - count(person).length - 5);
+      return <li><span class="line"><a href={`/people/${person.slug}/`} aria-label={person.name} tabindex="0">{name}</a>{role}{leaderGap(name.length + role.length + count(person).length)}{count(person)}</span></li>;
+    })}</ul>
+  </AlbumTextDivider>
+</AlbumTextLayout>
+<style>
+  .label-nav { margin: calc(1lh + 0.5rem) 0 0; }
+</style>

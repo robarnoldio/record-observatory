@@ -201,3 +201,24 @@ release enriched. The file is only read at build time. `src/lib/enrichment.js` h
   page titled `Title (master year)` (`buildAlbumPages`' `masterOf` option; four conductors' "The Planets"
   became four pages). A copy with no master joins the lowest master's page. The `Collection dedupe`
   column is a different thing (intentional duplicates of one recording) and still isn't read by the pages.
+- **Credits**: each copy ends with its credits in up to four boxes: musicians, written and arranged,
+  production, sleeve. Each box's top border is its toggle (musicians start open, the rest closed) and its
+  bottom border counts the distinct people in it. Credits include those Discogs attaches to individual
+  tracks (a session cast is credited that way), and a combined role ("Backing Vocals, Arranged By [Vocals]")
+  is split so a person appears once under each role. The role column is one width per copy (the longest
+  role, at most 34 columns) and names wrap at column 78, the right edge of the borders. Each toggle is a tab
+  stop (`tabindex="0"`), placed after the Discogs link.
+- **People**: a person gets a page at `/people/<slug>/`, linked from the credits, when they are credited
+  on at least `MIN_ALBUMS` (8) albums, or on at least `LEAD_MIN_ALBUMS` (5) in a leading role (arranger,
+  orchestrator, conductor, producer, composer); both constants are in `src/lib/people.js`. Songwriting
+  credits (`Written-By`) don't count toward either, or every Tin Pan Alley songwriter would get a page.
+  Every artist with a catalog in `reference/` (the ARTISTS page) also gets one, whatever their credits;
+  a catalog that matches no Discogs artist fails the build. A page lists every album the person is on:
+  their credits, plus the albums they are the main artist of (role "Artist"; a band such as Led Zeppelin
+  gets a page that lists its albums, but its members aren't credited). `data/people.json` lists people to
+  leave without a page, by Discogs artist id and name (session players); an unknown id, a name that
+  doesn't match, or an artist with a reference catalog fails the build. The `/people/` index lists them
+  most albums first with their most common role. People are told apart by Discogs artist id, so a shared
+  name gets the id on its slug. Credit links on album pages are not tab stops (`tabindex="-1"`), so
+  Tab runs Discogs, credits toggles, prev, return to index, next. People pages bracket the LP ALBUMS
+  tab, like label pages.
