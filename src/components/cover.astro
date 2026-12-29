@@ -1,0 +1,45 @@
+---
+// One cover slot, 250 x 250 whether the image loads, is missing or the covers host is down. Whatever the page
+// puts in the slot (the Discogs link) goes under the image. The credit is in the page footer.
+// Clicking the cover opens the 500 px image in a <dialog>; a click anywhere or Esc closes it. The click is a
+// mouse shortcut and not a Tab stop, so the album page's Tab order stays Discogs, prev, return, next.
+const { cover, label } = Astro.props;
+---
+<figure class="cover">
+  {cover
+    ? <>
+        <button type="button" class="cover-zoom" tabindex="-1" data-full={cover.src2x} aria-label="Enlarge cover">
+          <img src={cover.src} srcset={`${cover.src} 250w, ${cover.src2x} 500w`} sizes="250px" width="250" height="250" alt={`Cover: ${label}`} />
+        </button>
+        <dialog class="cover-full" aria-label={`Cover: ${label}`}><img alt="" /></dialog>
+      </>
+    : <div class="cover-missing" aria-hidden="true">no cover</div>}
+  <slot />
+</figure>
+<script>
+  document.addEventListener('click', event => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const zoom = target.closest('.cover-zoom');
+    if (zoom instanceof HTMLElement) {
+      const dialog = zoom.parentElement?.querySelector('dialog');
+      const image = dialog?.querySelector('img');
+      if (dialog && image) {
+        if (!image.getAttribute('src')) image.src = zoom.dataset.full ?? '';
+        dialog.showModal();
+      }
+      return;
+    }
+    const open = target.closest('dialog.cover-full');
+    if (open instanceof HTMLDialogElement) open.close();
+  });
+</script>
+<style>
+  .cover { margin: 0; width: 250px; max-width: 100%; }
+  .cover img, .cover-missing { display: block; width: 250px; height: 250px; max-width: 100%; box-sizing: border-box; object-fit: contain; }
+  .cover-missing { border: 1px solid CanvasText; display: grid; place-items: center; }
+  .cover-zoom { all: unset; display: block; cursor: zoom-in; }
+  .cover-full { padding: 0; border: 1px solid CanvasText; background: Canvas; max-width: 95vw; max-height: 95vh; cursor: zoom-out; }
+  .cover-full::backdrop { background: rgb(0 0 0 / 0.6); }
+  .cover-full img { display: block; width: auto; height: auto; max-width: 95vw; max-height: 95vh; object-fit: contain; }
+</style>

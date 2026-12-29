@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { navRules } from './frame.js';
+import { navRules, stairPrefixes } from './frame.js';
 
 test('three tabs draw the same art the navigation always had', () => {
   const { top, bottom, indent } = navRules(['OBSERVATORY', 'ARTISTS', 'LP ALBUMS']);
@@ -18,4 +18,10 @@ test('a fourth tab is lowered, like the second, with its corners over the bars',
   for (const rule of [top, bottom]) {
     [...rule].forEach((char, i) => { if ('╔╗╚╝'.includes(char)) assert.equal(row[i], '║'); });
   }
+});
+
+test('a stepped footer lengthens each rule by three and closes the last line', () => {
+  assert.deepEqual(stairPrefixes(3), ['         ╔═ ', '         ╠════ ', '         ╚═══════ ']);
+  assert.deepEqual(stairPrefixes(2), ['         ╔═ ', '         ╚════ ']);
+  assert.deepEqual(stairPrefixes(1), ['         ╚═ ']);
 });

@@ -113,3 +113,12 @@ export function navRules(texts, indent = 7) {
   };
   return { top: rule(true, '╔', '╗'), bottom: rule(false, '╚', '╝'), indent: ' '.repeat(indent) };
 }
+
+// The rule in front of each line of a stepped footer: `╔═ `, `╠════ `, `╚═══════ `. Each rule is three columns
+// longer than the one above it, and the last line (or a lone line) closes with `╚`.
+export function stairPrefixes(count, indent = 9) {
+  return Array.from({ length: count }, (_, i) => {
+    const corner = i === count - 1 ? '╚' : i === 0 ? '╔' : '╠';
+    return `${' '.repeat(indent)}${corner}${'═'.repeat(1 + 3 * i)} `;
+  });
+}

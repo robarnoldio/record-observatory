@@ -224,3 +224,38 @@ release enriched. The file is only read at build time. `src/lib/enrichment.js` h
   tab (the fourth, lowered like ARTISTS; the tab rules are drawn from the tab names by `navRules()` in
   `src/lib/frame.js`). The `/people/` stats block is people-centric: people with a page, everyone credited,
   albums with credits, and the Discogs dump month the credits come from (`peopleStats()`).
+
+## Cover art
+
+Covers come from MusicBrainz and the Cover Art Archive (CAA), never from Discogs (its API terms limit caching
+and storing content). The images are stored and served by a small container; the repo keeps only which
+image belongs to which release.
+
+- **Sync** (`scripts/cover-worklist.mjs` writes the albums to look up; `scripts/cover-sync.py` runs on the
+  host that serves the covers, standard library only, resumable). For each album it tries, in order, and
+  stops at the first rung with art: a MusicBrainz release linked to the copy's Discogs release id; a barcode
+  match (barcodes come from the Discogs dump) with a matching title; the release group linked to the Discogs
+  master id; an artist and title search. Titles must be equal after dropping parentheticals, "the" and
+  punctuation; a looser match (equal lead title before a ` / ` or `: `, or one title containing the other at
+  80% length) is accepted only with a matching artist and listed in `review.json`. Containment alone is not
+  enough ("Concerts" is not "Sun Bear Concerts"). It sends the `User-Agent` it is given, MusicBrainz asks for
+  `App/version ( contact )`, and paces itself at 1.1 s a request; MusicBrainz also sheds load from a shared
+  global zone (HTTP 503, `Retry-After: 1`), so a lookup that is still refused after eight backoffs is left
+  unrecorded and retried on the next run, never recorded as "no cover". A full run took about nine hours.
+- **Output** (`out/`): `img/<hash>-250.jpg` and `-500.jpg` (the hash is of the image, so a file never
+  changes), `covers.json`, `review.json` (loose matches and links whose title differs, to check by eye),
+  `misses.json` (albums with no cover), and `state.json`.
+- **Serving** (`covers-server/`): nginx in a container on the same host, `docker compose up -d` from
+  `~/covers/server`, read-only, answering only `/img/<16 hex>-250|500.jpg` with a one-year immutable cache
+  header. A cloudflared tunnel route points `covers.robarnold.io` at `http://localhost:8083`. It never fetches
+  on a miss. To take a cover down, delete its files and drop it from `data/covers.json`.
+- **In the repo**: `data/covers.json` (the sync's `release_id` to `{hash, source, kind, mbid}` map, copied
+  from the host) and `data/cover-overrides.json`: `{ "<release_id>": "<hash of an image on the host>" }` for a
+  scan of your own, or `null` to show no cover where the automatic one is wrong. An override beats the sync,
+  and an unknown release id or a malformed hash fails the build (`src/lib/covers.js`).
+- **On the page**: a 250 x 250 slot as a third column of each copy's details block, right edge on column 78,
+  with the Discogs link under it (still the first Tab stop). Each copy shows its own release's cover when it
+  has one, otherwise the album's. Clicking it opens the 500 px image in a `<dialog>`; click or Esc closes it
+  (mouse only, so the Tab order is unchanged). An album without a cover gets a bordered "no cover" box of the
+  same size. The credit is a stepped footer (`stairPrefixes()` in `frame.js`) with a MusicBrainz link, and it
+  says so when the art is a release group's and may be another pressing.

@@ -8,9 +8,13 @@ import { creditGroups, loadPeoplePages, roleColumn } from '../../../lib/people.j
 import TrackLine from '../../../components/trackline.astro';
 import TrackBorder from '../../../components/trackborder.astro';
 import AlbumTextDivider from '../../../components/albumtextdivider.astro';
+import { stairPrefixes } from '../../../lib/frame.js';
+import Cover from '../../../components/cover.astro';
+import { albumCover, checkOverrides, coverFor } from '../../../lib/covers.js';
 
 export function getStaticPaths() {
   const { albums, exportDateString } = loadAlbumPages();
+  checkOverrides(albums.flatMap(album => album.copies.map(copy => copy.release_id)));
   // The record bin is the index order: each album knows the one before and after it.
   const neighbor = other => other && { href: other.href, title: other.title };
   return albums.map((album, index) => ({
@@ -26,6 +30,10 @@ const siblingTitles = loadAlbumPages().albums
   .map(other => other.title);
 const people = loadPeoplePages();
 const heading = headingLine(album.artist, album.title, siblingTitles);
+// Each copy's own cover when its release has one (pressings differ); otherwise the album's.
+const covers = album.copies.map(copy => coverFor(copy.release_id) ?? albumCover(album));
+const credits = [...new Set(covers.map(cover => cover?.credit).filter(Boolean))];
+const groupArt = covers.some(cover => cover?.kind === 'release-group');
 ---
 <AlbumTextLayout title={`${album.artist} — ${album.title}`} dashboardTypography navTabbable={false}>
       <p class="album-heading">{heading.shortened
@@ -34,6 +42,7 @@ const heading = headingLine(album.artist, album.title, siblingTitles);
       {album.copies.map((copy, index) => (
         <section aria-labelledby={`copy-${index + 1}`}>
           <AlbumTextDivider id={`copy-${index + 1}`} title={`owned copy ${index + 1}`} stats={`${index + 1} of ${album.copies.length}`} flags={copyFlags(copy)} />
+          <div class="copy-details">
           <dl>
             <dt>Artist credit</dt><dd>{displayArtist(copy.Artist)}</dd>
             <dt>Title</dt><dd>{copy.Title}</dd>
@@ -47,6 +56,10 @@ const heading = headingLine(album.artist, album.title, siblingTitles);
             {copy['Collection Source']?.trim() && <><dt>Source</dt><dd>{copy['Collection Source'].trim()}</dd></>}
             <dt>Location</dt><dd>{valueOrUnknown(copy.CollectionFolder)}</dd>
           </dl>
+          <div class="cover-slot"><Cover cover={covers[index]} label={`${album.artist} — ${album.title}`}>{/^[1-9]\d*$/.test(copy.release_id ?? '') && (
+              <p class="discogs"><a href={`https://www.discogs.com/release/${copy.release_id}`} target="_blank" rel="noopener noreferrer" tabindex="0">View this release on Discogs ↗<span class="visually-hidden"> (opens in a new tab)</span></a></p>
+            )}</Cover></div>
+          </div>
           {tracklistBoxes(tracklistSides(enrichmentFor(copy)?.tracks)).map(box => (
             <div class="tracklist" role="group" aria-label="Tracklist">
               <TrackBorder parts={box.top} />
@@ -56,9 +69,6 @@ const heading = headingLine(album.artist, album.title, siblingTitles);
           ))}
           {isMono(copy.Format) && <p class="mono-note">++ in glorious mono ++</p>}
           {copy['Collection Notes'] && <p class="notes">{copy['Collection Notes']}</p>}
-          {/^[1-9]\d*$/.test(copy.release_id ?? '') && (
-            <p><a href={`https://www.discogs.com/release/${copy.release_id}`} target="_blank" rel="noopener noreferrer" tabindex="0">View this release on Discogs ↗<span class="visually-hidden"> (opens in a new tab)</span></a></p>
-          )}
           {(groups => groups.length > 0 && (
             <div class="credits" style={`--role-col: ${roleColumn(groups)}ch`}>
               {groups.map(group => (
@@ -81,7 +91,13 @@ const heading = headingLine(album.artist, album.title, siblingTitles);
         : <span class="dim">‹ prev</span>}{'   '}<a href={indexHref} tabindex="0">return to index</a>{'   '}{next
         ? <a href={next.href} title={next.title} aria-label={`Next album: ${next.title}`} tabindex="0">next ›</a>
         : <span class="dim">next ›</span>}</nav>
-      <footer>Collection export: {exportDateString}</footer>
+      <footer>
+        <pre class="footer-stair">{(lines => lines.map((line, i) => <span class="line"><span aria-hidden="true">{stairPrefixes(lines.length)[i]}</span>{line}</span>))([
+          <>Collection export :: {exportDateString}</>,
+          ...(credits.length > 0 ? [<>cover art :: Cover Art Archive {credits.map((credit, i) => <> <span aria-hidden="true">o--&gt; </span><a href={credit} target="_blank" rel="noopener noreferrer" tabindex="-1">MusicBrainz{credits.length > 1 ? ` ${i + 1}` : ''}<span class="visually-hidden"> (opens in a new tab)</span></a><span aria-hidden="true"> &lt;--o</span></>)}</>] : []),
+          ...(groupArt ? [<>this album art may be from another pressing</>] : []),
+        ])}</pre>
+      </footer>
 </AlbumTextLayout>
 <style>
   /* Each credit group is a box: its top border is the toggle, its bottom border counts the people. */
@@ -98,6 +114,15 @@ const heading = headingLine(album.artist, album.title, siblingTitles);
   @media (max-width: 48rem) { .credit-group dl { grid-template-columns: min(var(--role-col), 22ch) minmax(0, 1fr); } }
   .tracklist { margin: 0.5em 0; white-space: pre; overflow-x: auto; overflow-y: hidden; }
   .tracklist :global(.line) { display: block; }
+  /* The details block has a third column for the cover: a 250px slot whose right edge lines up with the 78-column frame. Swap it to the left with
+     `order: -1` on .cover-slot. Below 48rem it stacks above the details. */
+  .copy-details { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 0 2ch; align-items: start; width: min(78ch, 100%); }
+  .copy-details dl { margin-top: 0; }
+  .discogs { margin: 0.5rem 0 0; }
+  /* A stepped footer in the frame's box-drawing idiom. */
+  .footer-stair { margin: 0; white-space: pre; overflow-x: auto; overflow-y: hidden; }
+  .footer-stair .line { display: block; }
+  @media (max-width: 48rem) { .copy-details { grid-template-columns: minmax(0, 1fr); } .cover-slot { order: -1; margin-bottom: 0.5rem; } }
   .record-bin { white-space: pre; margin: 1.25rem 0 0; }
   .record-bin .dim { color: GrayText; }
 </style>
