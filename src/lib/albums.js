@@ -80,11 +80,15 @@ export function buildAlbumPages(records, groups = {}, { masterOf } = {}) {
     albums.get(identity).copies.push(record);
   }
 
+  // `year` is when the album first came out: the earliest of its copies' pressing years and the Discogs master's
+  // year, so a 1974 reissue of a 1968 album sorts as 1968 and an undated copy takes its master's year.
+  // `pressingYear` stays the earliest year of a copy you own (null when none is dated).
+  const validYear = value => /^\d{4}$/.test(String(value ?? '').trim()) && Number(value) > 0 ? Number(value) : null;
   for (const album of albums.values()) {
-    const years = album.copies.map(copy => copy.Released?.trim())
-      .filter(year => /^\d{4}$/.test(year ?? '') && Number(year) > 0)
-      .map(Number);
-    album.year = years.length ? Math.min(...years) : null;
+    const pressed = album.copies.map(copy => validYear(copy.Released)).filter(Boolean);
+    const original = album.copies.map(copy => validYear(masterOf?.(copy)?.year)).filter(Boolean);
+    album.pressingYear = pressed.length ? Math.min(...pressed) : null;
+    album.year = pressed.length || original.length ? Math.min(...pressed, ...original) : null;
   }
 
   const artistsBySlug = new Map();

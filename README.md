@@ -46,10 +46,12 @@ and a five-row library statistics header: a sparse `·` dot lattice with three
 indented text lines (artists, albums and LP copies, export date). The dots are
 decoration and hidden from assistive tech. Brackets identify the selected LP ALBUMS navigation
 section. Artist groups place their upper rule before the album list and their
-count-bearing lower rule after it. Each album line starts with its oldest valid
-owned release year, and albums sort chronologically within each artist (unknown
-years last, titles breaking ties). This year is derived from owned copies, not
-assumed to be the album's original release date. Copies remain together and keep
+count-bearing lower rule after it. Each album line starts with the album's year: the earliest of its
+owned copies' pressing years and the Discogs master's year (`album.year`; the enrichment data supplies the
+master year), so a 1974 reissue of a 1968 album shows 1968 and an undated copy takes its master's year.
+Albums sort chronologically within each artist by that year (unknown years last, titles breaking ties).
+`album.pressingYear` keeps the oldest year of a copy you own, which `yearCopy` uses to pick the copy whose
+label and catalog number are shown. Copies remain together and keep
 their individual years on the detail page. Only multiple-copy albums show a count
 after the title. Album details use dashboard-sized monospace text, with a plain
 single-line `artist :: title` heading instead of an H1. Long headings scroll
@@ -65,7 +67,7 @@ Links are the browser's link blue with no underline and no visited color (`src/s
 
 A two-tier year picker sits to the right of the letter picker (the decade row `? 50s … 20s`,
 and, once a decade is chosen, a second row of its two-digit years). Choosing a decade or year
-regroups the index by year (oldest owned copy's year, undated albums under `?`), filtered to it,
+regroups the index by year (the album's year as above, undated albums under `?`), filtered to it,
 with two-line rows in artist order (line 1: the artist at the left and the title, the only link,
 right-justified, joined by a dot leader; line 2: year and label); choosing again clears. Years are taken
 from the Discogs export as-is: a reissue's year is its pressing year, which is accepted noise. The two pickers are

@@ -77,9 +77,10 @@ export function fitFlags(flags, width, indent = 7) {
   return { shown, text: shown.length ? text(shown) : '' };
 }
 
-// The copy that sets an album's year (its oldest), falling back to the first copy.
+// The copy you own that is the oldest pressing, falling back to the first copy. (`album.year` can be earlier
+// than any copy: it takes the original year from the Discogs master.)
 export function yearCopy(album) {
-  return album.copies.find(copy => Number(copy.Released) === album.year) ?? album.copies[0];
+  return album.copies.find(copy => Number(copy.Released) === (album.pressingYear ?? album.year)) ?? album.copies[0];
 }
 
 // The second line of a year-view row: year and label. Discogs often lists a label

@@ -333,6 +333,23 @@ test('fillParts splits a leader row into the shown left text and the rest', () =
   assert.ok(cutRest.endsWith(' 5'));
 });
 
+test('an album takes the earlier of its pressing years and its master\'s year', () => {
+  const records = [
+    { Artist: 'Joni', Title: 'Seagull', Released: '1974', release_id: '1' },
+    { Artist: 'Joni', Title: 'Undated', Released: '', release_id: '2' },
+    { Artist: 'Joni', Title: 'Wrong master', Released: '1970', release_id: '3' },
+    { Artist: 'Joni', Title: 'No master', Released: '1980', release_id: '4' },
+    { Artist: 'Joni', Title: 'Nothing', Released: '', release_id: '5' },
+  ];
+  const masters = { 1: { id: 10, year: 1968 }, 2: { id: 11, year: 1972 }, 3: { id: 12, year: 1975 }, 4: null, 5: { id: 13, year: null } };
+  const albums = buildAlbumPages(records, {}, { masterOf: record => masters[record.release_id] });
+  const byTitle = Object.fromEntries(albums.map(album => [album.title, [album.year, album.pressingYear]]));
+  assert.deepEqual(byTitle, {
+    Seagull: [1968, 1974], Undated: [1972, null], 'Wrong master': [1970, 1970], 'No master': [1980, 1980], Nothing: [null, null],
+  });
+  assert.deepEqual(albums.map(album => album.title), ['Seagull', 'Wrong master', 'Undated', 'No master', 'Nothing']);
+});
+
 test('copies on different Discogs masters are different recordings and get their own pages', () => {
   const copy = (id, Title = 'The Planets') => ({ Artist: 'Holst', Title, Released: '1979', release_id: id });
   const masters = { 1: { id: 10, year: 1979 }, 2: { id: 20, year: 1962 }, 3: { id: 10, year: 1979 }, 4: null };
