@@ -1,0 +1,19 @@
+# On dinkyboi, from ~/covers/server:  docker compose up -d
+# Listens on 127.0.0.1:8083 only; the Cloudflare tunnel (cloudflared on the host) points a hostname at it.
+services:
+  covers:
+    image: nginx:alpine
+    container_name: covers
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8083:80"
+    volumes:
+      - ../out/img:/usr/share/nginx/html/img:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
