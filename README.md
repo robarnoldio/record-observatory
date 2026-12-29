@@ -269,5 +269,7 @@ image belongs to which release.
   Prev and next stay in the view you are in, and return to index goes to the index. Tab order is the same as the
   text view (Discogs, prev, return to index, next); the toggle is a mouse target. Keys (`albumkeys.astro`): `v`
   switches view on either page; on the cover view Space shows the next album, Shift+Space the previous, and
-  the arrow keys do the same, whenever no link, button or dialog has focus (a focused link keeps Shell's
+  the arrow keys do the same, whenever no link, button or dialog has focus, and on a touch screen a swipe left
+  shows the next album and a swipe right the previous (one finger, at least 60 px and mostly sideways, ignored
+  while pinch-zoomed or on a line that scrolls sideways; a dim hint appears only on touch devices) (a focused link keeps Shell's
   Space-activates-link rule). The index and the other pages still link to the text view.

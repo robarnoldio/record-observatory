@@ -73,6 +73,7 @@ const discogsId = album.copies.map(copy => copy.release_id).find(id => /^[1-9]\d
       : <span class="dim">‹ prev</span>}{'   '}<a href={indexHref} tabindex="0">return to index</a>{'   '}{next
       ? <a href={next.href} title={next.title} aria-label={`Next album: ${next.title}`} tabindex="0" data-next>next ›</a>
       : <span class="dim">next ›</span>}</nav>
+    <p class="swipe-hint" aria-hidden="true">swipe left or right to flip</p>
   </div>
   <AlbumFooter exportDateString={exportDateString} credits={credits} groupArt={groupArt} />
   <AlbumKeys flip />
@@ -85,4 +86,7 @@ const discogsId = album.copies.map(copy => copy.release_id).find(id => /^[1-9]\d
   .copy-label, .more { margin: 0; }
   .record-bin { white-space: pre; margin: 0.5rem 0 0; }
   .record-bin .dim { color: GrayText; }
+  /* Only where there is a touch screen to swipe. */
+  .swipe-hint { display: none; margin: 0.5rem 0 0; color: GrayText; }
+  @media (pointer: coarse) { .swipe-hint { display: block; } }
 </style>

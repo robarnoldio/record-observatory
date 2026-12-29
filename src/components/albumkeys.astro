@@ -1,21 +1,49 @@
 ---
-// Keys for an album page. `v` switches between the text and cover views. On the cover view (`flip`), Space shows
-// the next album and Shift+Space the previous, and the arrow keys do the same, like flipping through a crate.
+// Keys and swipes for an album page. `v` switches between the text and cover views. On the cover view (`flip`),
+// Space shows the next album and Shift+Space the previous, the arrow keys do the same, and on a touch screen a
+// swipe left shows the next album and a swipe right the previous, like flipping through a crate.
 // A focused link, button or dialog keeps its own keys (Shell.astro already makes Space activate a focused link).
 const { flip = false } = Astro.props;
 ---
 <div hidden data-album-keys data-flip={flip ? 'true' : 'false'}></div>
 <script>
+  const marker = () => document.querySelector<HTMLElement>('[data-album-keys]');
+  const click = (selector: string) => document.querySelector<HTMLElement>(selector)?.click();
+
   document.addEventListener('keydown', event => {
-    const marker = document.querySelector<HTMLElement>('[data-album-keys]');
-    if (!marker || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+    const page = marker();
+    if (!page || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
     const target = event.target;
     if (target instanceof Element && target.closest('a[href], button, input, textarea, select, summary, dialog')) return;
-    const click = (selector: string) => document.querySelector<HTMLElement>(selector)?.click();
     if (event.key === 'v') return click('[data-view-toggle]');
-    if (marker.dataset.flip !== 'true') return;
+    if (page.dataset.flip !== 'true') return;
     if (event.key === ' ') { event.preventDefault(); click(event.shiftKey ? '[data-prev]' : '[data-next]'); }
     else if (event.key === 'ArrowRight') click('[data-next]');
     else if (event.key === 'ArrowLeft') click('[data-prev]');
   });
+
+  // A swipe is one finger, mostly sideways, far enough and quick enough. It is ignored while the page is
+  // pinch-zoomed (the finger is panning) and on anything that scrolls sideways itself (a long footer line).
+  const SWIPE_MIN = 60, SWIPE_MAX_MS = 800;
+  let start: { x: number; y: number; time: number } | null = null;
+  const scrollsSideways = (node: EventTarget | null) => {
+    for (let el = node instanceof Element ? node : null; el; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+    }
+    return false;
+  };
+  document.addEventListener('touchstart', event => {
+    const touch = event.touches[0];
+    start = marker()?.dataset.flip === 'true' && event.touches.length === 1 && !scrollsSideways(event.target)
+      ? { x: touch.clientX, y: touch.clientY, time: event.timeStamp } : null;
+  }, { passive: true });
+  document.addEventListener('touchend', event => {
+    const from = start;
+    start = null;
+    if (!from || (window.visualViewport?.scale ?? 1) > 1.01) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - from.x, dy = touch.clientY - from.y;
+    if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < 1.5 * Math.abs(dy) || event.timeStamp - from.time > SWIPE_MAX_MS) return;
+    click(dx < 0 ? '[data-next]' : '[data-prev]');
+  }, { passive: true });
 </script>
