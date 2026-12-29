@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LEAD_MIN_ALBUMS, MIN_ALBUMS, buildPeoplePages, REFERENCE_SLUGS, creditGroup, creditGroups, creditRows, roleColumn, splitRoles, loadPeoplePages } from './people.js';
+import { LEAD_MIN_ALBUMS, MIN_ALBUMS, buildPeoplePages, REFERENCE_SLUGS, creditGroup, peopleStatLines, peopleStats, creditGroups, creditRows, roleColumn, splitRoles, loadPeoplePages } from './people.js';
 
 const data = {
   people: { 1: 'Ron Carter', 2: 'Bill Evans', 3: 'Bill Evans (2)', 4: 'Rudy Van Gelder' },
@@ -162,4 +162,12 @@ test('real collection: every artist with a reference catalog has a people page',
   const slugs = new Set(loadPeoplePages().map(p => p.slug));
   const missing = REFERENCE_SLUGS.filter(ref => !slugs.has(ref));
   assert.deepEqual(missing, []);
+});
+
+test('people stats count people with pages, everyone credited, and albums with credits', () => {
+  const stats = { dumpDate: '2026-11', people: { 1: 'A', 2: 'B', 3: 'C' }, releases: { a: { artists: [3], credits: [[1, 'Bass'], [2, 'Drums']] }, b: { credits: [[1, 'Bass']] }, c: {} } };
+  const three = ['a', 'b', 'c'].map(id => album(id, 1970, id));
+  assert.deepEqual(peopleStats(three, [{}, {}], stats), { pages: 2, credited: 3, albums: 2, dump: 'Nov 2026' });
+  assert.equal(peopleStats(three, [], { ...stats, dumpDate: 'soon' }).dump, 'soon');
+  assert.deepEqual(peopleStatLines(three, [{}, {}], stats), ['Stats :: 2 people', '3 credited :: on 2 albums', 'Discogs dump, Nov 2026']);
 });

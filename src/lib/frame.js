@@ -92,3 +92,24 @@ export function fillParts(left, right, width, fill = '.') {
   const shown = row.startsWith(left) ? left : left.slice(0, width - right.length - 1);
   return [shown, row.slice(shown.length)];
 }
+
+// The rules drawn above and below the main navigation tabs. Tabs alternate: the 1st, 3rd ... are raised (a
+// top rule, "╔═══╗"), the 2nd, 4th ... are lowered (a bottom rule, "╚═══╝"). Each tab is its text plus a
+// space or bracket on each side, with a bar between tabs; the rules start `indent` columns in, and a rule's
+// corners sit exactly over the bars on either side of its tab.
+export function navRules(texts, indent = 7) {
+  const widths = texts.map(text => text.length + 2);
+  const bars = [indent];
+  for (const width of widths) bars.push(bars.at(-1) + width + 1);
+  const rule = (raised, left, right) => {
+    const cells = Array(bars.at(-1) + 1).fill(' ');
+    widths.forEach((_, i) => {
+      if ((i % 2 === 0) !== raised) return;
+      cells[bars[i]] = left;
+      cells.fill('═', bars[i] + 1, bars[i + 1]);
+      cells[bars[i + 1]] = right;
+    });
+    return cells.join('').trimEnd();
+  };
+  return { top: rule(true, '╔', '╗'), bottom: rule(false, '╚', '╝'), indent: ' '.repeat(indent) };
+}

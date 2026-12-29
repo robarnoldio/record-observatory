@@ -220,5 +220,7 @@ release enriched. The file is only read at build time. `src/lib/enrichment.js` h
   doesn't match, or an artist with a reference catalog fails the build. The `/people/` index lists them
   most albums first with their most common role. People are told apart by Discogs artist id, so a shared
   name gets the id on its slug. Credit links on album pages are not tab stops (`tabindex="-1"`), so
-  Tab runs Discogs, credits toggles, prev, return to index, next. People pages bracket the LP ALBUMS
-  tab, like label pages.
+  Tab runs Discogs, credits toggles, prev, return to index, next. People pages bracket their own PEOPLE
+  tab (the fourth, lowered like ARTISTS; the tab rules are drawn from the tab names by `navRules()` in
+  `src/lib/frame.js`). The `/people/` stats block is people-centric: people with a page, everyone credited,
+  albums with credits, and the Discogs dump month the credits come from (`peopleStats()`).

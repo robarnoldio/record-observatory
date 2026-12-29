@@ -2,12 +2,12 @@
 import { loadAlbumPages } from '../lib/albums.js';
 import AlbumStatsField from './albumstatsfield.astro';
 import Shell from '../layouts/Shell.astro';
-const { title, dashboardTypography = false, navTabbable = true } = Astro.props;
+const { title, dashboardTypography = false, navTabbable = true, statLines: customLines } = Astro.props;
 const { albums, artistCount, copyCount, exportDateString } = loadAlbumPages();
 const exportDate = new Date(exportDateString);
 const asOf = Number.isNaN(exportDate.getTime()) ? exportDateString
   : exportDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-const statLines = [
+const statLines = customLines ?? [
   `Stats :: ${artistCount} artists`,
   `${albums.length} albums :: ${copyCount} LP copies`,
   `as of ${asOf}`,

@@ -178,3 +178,28 @@ export function roleColumn(groups, max = ROLE_COLUMN_MAX) {
   return Math.min(max, Math.max(0, ...groups.flatMap(group => group.rows.map(row => row.role.length))));
 }
 export const ROLE_COLUMN_MAX = 34;
+
+// The numbers for the /people/ stats block: people with a page, everyone credited (credits and main artists),
+// and how many albums have any credit. They come from the Discogs dump, so the date is the dump's month.
+export function peopleStats(albums, pages, data = enrichment) {
+  const credited = new Set();
+  const withCredits = new Set();
+  for (const album of albums) {
+    for (const copy of album.copies) {
+      const entry = enrichmentFor(copy, data);
+      for (const [id] of entry?.credits ?? []) { credited.add(id); withCredits.add(album); }
+      for (const id of entry?.artists ?? []) credited.add(id);
+    }
+  }
+  const dumped = new Date(`${data.dumpDate}-01T00:00:00`);
+  return {
+    pages: pages.length, credited: credited.size, albums: withCredits.size,
+    dump: Number.isNaN(dumped.getTime()) ? data.dumpDate : dumped.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+  };
+}
+
+// The three lines of the people stats block (the /people/ index and every person's page).
+export function peopleStatLines(albums, pages, data = enrichment) {
+  const stats = peopleStats(albums, pages, data);
+  return [`Stats :: ${stats.pages} people`, `${stats.credited} credited :: on ${stats.albums} albums`, `Discogs dump, ${stats.dump}`];
+}

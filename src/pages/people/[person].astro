@@ -1,6 +1,6 @@
 ---
 import { loadAlbumPages } from '../../lib/albums.js';
-import { loadPeoplePages } from '../../lib/people.js';
+import { loadPeoplePages, peopleStatLines } from '../../lib/people.js';
 import { SLOT, headingLine, leaderGap, shorten } from '../../lib/text.js';
 import { yearCopy } from '../../lib/formats.js';
 import AlbumTextLayout from '../../components/albumtextlayout.astro';
@@ -16,8 +16,9 @@ const { albums } = loadAlbumPages();
 const titlesByArtist = new Map();
 for (const album of albums) titlesByArtist.set(album.artistKey, [...(titlesByArtist.get(album.artistKey) ?? []), album.title]);
 const albumCount = `${person.entries.length} albums`;
+const statLines = peopleStatLines(albums, loadPeoplePages());
 ---
-<AlbumTextLayout title={`${person.name} on albums`} dashboardTypography>
+<AlbumTextLayout title={`${person.name} on albums`} dashboardTypography statLines={statLines}>
   <h1 class="visually-hidden">{person.name}: credits on {albumCount}</h1>
   <p class="label-nav"><a href="/people/" tabindex="0">‹ all people</a></p>
   <AlbumTextDivider title={person.name} stats={albumCount}>
