@@ -261,15 +261,30 @@ image belongs to which release.
   (mouse only, so the Tab order is unchanged). An album without a cover gets a bordered "no cover" box of the
   same size. The credit is a stepped footer (`stairPrefixes()` in `frame.js`) with a MusicBrainz link, and it
   says so when the art is a release group's and may be another pressing.
+- **Swipe on the text view too**: a swipe left or right on the text page goes to the next or previous album
+  (`<AlbumKeys swipe />`), with the same rules and a hint on touch devices. Space and the arrow keys stay scroll
+  keys there, since the page is long.
 - **Cover view** (`/albums/<artist>/<album>/cover/`, `src/pages/albums/[artist]/[album]/cover.astro`): a second
   page per album for flipping through the collection like a crate: the 500 px cover, centered in the 78-column
   frame, with a short block under it (year and original year, label and catalog number, format flags, the
   condition when known; at most two copies, the rest point at the text view) and no tracks or credits. The
-  `.:: [TEXT] :: COVER ::.` toggle at the top of both views links to the other (`albumviewtoggle.astro`).
-  Prev and next stay in the view you are in, and return to index goes to the index. Tab order is the same as the
+  `[TEXT] :: COVER` toggle links the two views. It lives in the nav (below).
+  Prev and next stay in the view you are in, and return to index goes to the index. The Discogs link is in the
+  nav's rule (`discogs`, the first copy's release), and is the first Tab stop, so the order is the same as the
   text view (Discogs, prev, return to index, next); the toggle is a mouse target. Keys (`albumkeys.astro`): `v`
   switches view on either page; on the cover view Space shows the next album, Shift+Space the previous, and
   the arrow keys do the same, whenever no link, button or dialog has focus, and on a touch screen a swipe left
   shows the next album and a swipe right the previous (one finger, at least 60 px and mostly sideways, ignored
   while pinch-zoomed or on a line that scrolls sideways; a dim hint appears only on touch devices) (a focused link keeps Shell's
   Space-activates-link rule). The index and the other pages still link to the text view.
+- **A subordinate row in the nav**: `Navigation` takes `through` (hide the tabs after that one) and `trail`
+  (`{ segments, note }`), passed down through `Shell` and `AlbumTextLayout` as `navThrough` and `navTrail`. The
+  bottom rule then carries on past the last tab, in the place the next tab would take, to column 78, with the
+  segments set into it and an optional note: `navRules(texts, indent, trail)` in `src/lib/frame.js` draws it. After
+  a raised tab (LP ALBUMS) nothing is drawn under the tab and the rule starts with `╚` under its right bar; after
+  a lowered one (ARTISTS) the tab loses its right bar and its own rule just keeps going. The album pages end the
+  nav at LP ALBUMS (PEOPLE is hidden) and put the view toggle in the rule (`viewToggleTrail()` in
+  `src/lib/navtrail.js`; the other view is a link, `tabindex="-1"`, so the Tab order is unchanged); an artist's
+  catalog page ends it at ARTISTS and names the artist and the export date in the rule. Other pages show the
+  four tabs as before. The right end is column 78 counted from the nav's own left edge; on a wide window the
+  frames below are indented 4rem, so it lines up with them on phones and narrow windows, not on wide ones.

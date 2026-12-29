@@ -4,7 +4,7 @@
 // each page, so only the [brackets] appear to change as you move between sections.
 import '../styles/base.css';
 import Navigation from '../components/navigation.astro';
-const { title, navTabbable = true } = Astro.props;
+const { title, navTabbable = true, navThrough = null, navTrail = null } = Astro.props;
 ---
 <!doctype html>
 <html lang="en">
@@ -19,7 +19,7 @@ const { title, navTabbable = true } = Astro.props;
     <title>{title}</title>
   </head>
   <body>
-    <Navigation tabbable={navTabbable} />
+    <Navigation tabbable={navTabbable} through={navThrough} trail={navTrail} />
     <slot />
   </body>
 </html>

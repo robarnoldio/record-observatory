@@ -1,5 +1,4 @@
 ---
-import '../../styles/base.css';
 //
 // imports
 //
@@ -11,6 +10,7 @@ import DebugTable from '../../components/debugtable.astro';
 import AlbumGrid from '../../components/albumgrid.astro';
 import { loadLpCollection } from '../../lib/collection.js';
 import { buildCatalog } from '../../lib/catalog.js';
+import Shell from '../../layouts/Shell.astro';
 
 const {
   csvFilename,
@@ -70,26 +70,20 @@ const gridViews = [
 ];
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>{artistName} catalog</title>
-  </head>
+{/* The nav ends at ARTISTS, with the artist named in the rule under it (see navRules in frame.js). */}
+<Shell
+  title={`${artistName} catalog`}
+  navThrough="/artists/"
+  navTrail={{ segments: [{ text: `[${artistName.toUpperCase()}]` }], note: `as of ${exportDateShort}` }}
+>
+  <AlbumGrid
+    catalog={catalog}
+    views={gridViews}
+    defaultView="catalog"
+  />
 
-  <body>
-    <pre>       ╔═════════════╗
-       ║ <a href="/">OBSERVATORY</a> ║[<a href="/artists/">ARTISTS</a>]
-                     ╚════════════[{artistName.toUpperCase()}]════════════════ as of {exportDateShort} ══╗</pre>
-
-    <AlbumGrid
-      catalog={catalog}
-      views={gridViews}
-      defaultView="catalog"
-    />
-
-    <!--
-    <h2>Debug table please</h2>
-    <DebugTable catalog={catalog} />
-    -->
-  </body>
-</html>
+  <!--
+  <h2>Debug table please</h2>
+  <DebugTable catalog={catalog} />
+  -->
+</Shell>

@@ -1,21 +1,37 @@
 ---
 // `tabbable={false}` takes the tabs out of the keyboard tab order (they stay clickable). An
 // explicit tabindex="0" otherwise, because some browsers (Safari, Vivaldi) skip plain links on Tab.
+//
+// `through` hides the tabs after that one (an album page ends at LP ALBUMS), and `trail` hangs a subordinate row
+// under the nav: the bottom rule continues from the last tab with `segments` set into it, and an optional
+// `note` (a string, or a segment like the ones below, set into the rule near its right end). A segment is
+// { text, href?, tabindex?, attrs?, label?, current?, decorative? }; its text is all plain, so the rule's width is
+// known without rendering. See navRules() in frame.js for the art.
 import { navRules } from '../lib/frame.js';
-const { tabbable = true } = Astro.props;
+const { tabbable = true, through = null, trail = null } = Astro.props;
 const pathname = Astro.url.pathname;
 const active = /^\/artists(?:\/|$)/.test(pathname) ? '/artists/'
   : /^\/people(?:\/|$)/.test(pathname) ? '/people/'
   : /^\/(?:albums|labels)(?:\/|$)/.test(pathname) ? '/albums/' : '/';  // label pages are a way to browse albums
-const tabs = [['/', 'OBSERVATORY'], ['/artists/', 'ARTISTS'], ['/albums/', 'LP ALBUMS'], ['/people/', 'PEOPLE']];
-const { top, bottom, indent } = navRules(tabs.map(([, text]) => text));
+const allTabs = [['/', 'OBSERVATORY'], ['/artists/', 'ARTISTS'], ['/albums/', 'LP ALBUMS'], ['/people/', 'PEOPLE']];
+const tabs = through ? allTabs.slice(0, allTabs.findIndex(([href]) => href === through) + 1) : allTabs;
+// The tabs start at the left margin, so a row has the full 78 columns to work with.
+const NAV_INDENT = 0;
+const note = typeof trail?.note === 'string' ? { text: trail.note } : trail?.note;
+const { top, bottom, indent, trail: rule } = navRules(
+  tabs.map(([, text]) => text), NAV_INDENT,
+  trail && { length: trail.segments.reduce((n, segment) => n + segment.text.length, 0), note: note?.text },
+);
 // The selected tab is bracketed; the others are padded with spaces. Both are part of the link.
 const edges = href => (href === active ? ['[', ']'] : [' ', ' ']);
 const current = href => href === active
   ? (pathname.replace(/\/$/, '') === href.replace(/\/$/, '') ? 'page' : 'location')
   : undefined;
 ---
-<nav aria-label="Main navigation"><pre><span aria-hidden="true">{top}</span>{'\n'}{indent}║{tabs.map(([href, text]) => <Fragment><a href={href} aria-current={current(href)} tabindex={tabbable ? 0 : -1}><span>{edges(href)[0]}</span><span>{text}</span><span>{edges(href)[1]}</span></a>║</Fragment>)}{'\n'}<span aria-hidden="true">{bottom}</span></pre></nav>
+<nav aria-label="Main navigation"><pre><span aria-hidden="true">{top}</span>{'\n'}{indent}║{tabs.map(([href, text], i) => <Fragment><a href={href} aria-current={current(href)} tabindex={tabbable ? 0 : -1}><span>{edges(href)[0]}</span><span>{text}</span><span>{edges(href)[1]}</span></a>{i === tabs.length - 1 && rule?.openRight ? '' : '║'}</Fragment>)}{'\n'}<span aria-hidden="true">{bottom}{rule?.lead}</span>{rule && <span role={trail.label ? 'group' : undefined} aria-label={trail.label}>{trail.segments.map(segment => segment.href
+  ? <a href={segment.href} tabindex={segment.tabindex ?? (tabbable ? 0 : -1)} {...segment.attrs}>{segment.text}</a>
+  : segment.current ? <span aria-current="page">{segment.text}</span>
+  : segment.decorative ? <span aria-hidden="true">{segment.text}</span> : segment.text)}<span aria-hidden="true">{rule.tailLead}</span>{note?.href ? <a href={note.href} tabindex={note.tabindex ?? (tabbable ? 0 : -1)} aria-label={note.label} {...note.attrs}>{note.text}</a> : note?.text}<span aria-hidden="true">{rule.tailEnd}</span></span>}</pre></nav>
 <style>
   pre { font-family: monospace; font-size: 1rem; line-height: normal; white-space: pre; overflow-x: auto; overflow-y: hidden; padding-block: 0.15em; }
 </style>

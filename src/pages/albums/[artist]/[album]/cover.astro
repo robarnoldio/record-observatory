@@ -7,7 +7,7 @@ import { headingLine } from '../../../../lib/text.js';
 import { enrichmentFor, originalYear } from '../../../../lib/enrichment.js';
 import { albumCover, checkOverrides, coverCredits, coverFor } from '../../../../lib/covers.js';
 import AlbumTextLayout from '../../../../components/albumtextlayout.astro';
-import AlbumViewToggle from '../../../../components/albumviewtoggle.astro';
+import { viewToggleTrail } from '../../../../lib/navtrail.js';
 import AlbumFooter from '../../../../components/albumfooter.astro';
 import AlbumKeys from '../../../../components/albumkeys.astro';
 import Cover from '../../../../components/cover.astro';
@@ -48,9 +48,13 @@ const blurbs = album.copies.slice(0, SHOWN_COPIES).map(copy => {
 });
 const more = album.copies.length - blurbs.length;
 const discogsId = album.copies.map(copy => copy.release_id).find(id => /^[1-9]\d*$/.test(id ?? ''));
+// The Discogs link sits in the nav's rule, first in the Tab order (the rest of the nav is out of it).
+const discogsNote = discogsId && {
+  text: 'discogs', href: `https://www.discogs.com/release/${discogsId}`, tabindex: 0,
+  label: 'View this release on Discogs (opens in a new tab)', attrs: { target: '_blank', rel: 'noopener noreferrer' },
+};
 ---
-<AlbumTextLayout title={`${album.artist} — ${album.title}`} dashboardTypography navTabbable={false} showStats={false}>
-  <AlbumViewToggle view="cover" textHref={album.href} coverHref={`${album.href}cover/`} />
+<AlbumTextLayout title={`${album.artist} — ${album.title}`} dashboardTypography navTabbable={false} showStats={false} navThrough="/albums/" navTrail={{ ...viewToggleTrail('cover', album.href, `${album.href}cover/`), note: discogsNote }}>
   <div class="stage">
     <Cover cover={cover} size={500} label={`${album.artist} — ${album.title}`} />
     <p class="album-heading">{heading.shortened
@@ -65,9 +69,6 @@ const discogsId = album.copies.map(copy => copy.release_id).find(id => /^[1-9]\d
       </div>
     ))}
     {more > 0 && <p class="more">+ {more} more {more === 1 ? 'copy' : 'copies'} in the <a href={album.href} tabindex="-1">text view</a></p>}
-    {discogsId && (
-      <p><a href={`https://www.discogs.com/release/${discogsId}`} target="_blank" rel="noopener noreferrer" tabindex="0">View this release on Discogs ↗<span class="visually-hidden"> (opens in a new tab)</span></a></p>
-    )}
     <nav class="record-bin" aria-label="Flip through the record bin">{prev
       ? <a href={prev.href} title={prev.title} aria-label={`Previous album: ${prev.title}`} tabindex="0" data-prev>‹ prev</a>
       : <span class="dim">‹ prev</span>}{'   '}<a href={indexHref} tabindex="0">return to index</a>{'   '}{next

@@ -97,7 +97,16 @@ export function fillParts(left, right, width, fill = '.') {
 // top rule, "╔═══╗"), the 2nd, 4th ... are lowered (a bottom rule, "╚═══╝"). Each tab is its text plus a
 // space or bracket on each side, with a bar between tabs; the rules start `indent` columns in, and a rule's
 // corners sit exactly over the bars on either side of its tab.
-export function navRules(texts, indent = 7) {
+//
+// With a `trail` ({ length, note, width }) the bottom rule goes on past the last tab as a subordinate row, the
+// way an artist page names its artist: `═══<label>═══…═ <note> ══╗`, ending exactly at `width` columns. It takes
+// the place of the next tab. After a lowered last tab (ARTISTS) the tab's own rule just keeps going and the
+// tab has no right bar (`openRight`, so the row of tabs ends at its bracket). After a raised last tab (LP ALBUMS)
+// the tab keeps its bar, nothing is drawn under it, and the rule starts with `╚` under the bar. The label is
+// `length` columns of markup the page fills in (it brings its own spaces or brackets, as the tabs do); the
+// result's `trail` is { lead, tailLead, note, tailEnd, openRight } to print around it, so the whole row is
+// bottom + lead + label + tailLead + note + tailEnd.
+export function navRules(texts, indent = 7, trail = null) {
   const widths = texts.map(text => text.length + 2);
   const bars = [indent];
   for (const width of widths) bars.push(bars.at(-1) + width + 1);
@@ -109,9 +118,28 @@ export function navRules(texts, indent = 7) {
       cells.fill('═', bars[i] + 1, bars[i + 1]);
       cells[bars[i + 1]] = right;
     });
-    return cells.join('').trimEnd();
+    return cells;
   };
-  return { top: rule(true, '╔', '╗'), bottom: rule(false, '╚', '╝'), indent: ' '.repeat(indent) };
+  const top = rule(true, '╔', '╗').join('').trimEnd();
+  const bottomCells = rule(false, '╚', '╝');
+  if (!trail) return { top, bottom: bottomCells.join('').trimEnd(), indent: ' '.repeat(indent) };
+
+  const last = texts.length - 1;
+  const openRight = last % 2 === 1;
+  bottomCells[bars[last + 1]] = openRight ? '═' : '╚';
+  const lead = '═══';
+  const { length, note = '', width = FRAME_WIDTH } = trail;
+  const room = width - (bars[last + 1] + 1) - lead.length - length; // columns for everything after the label
+  // with a note: ═…═ <note> ══╗ (at least two ═ before it); without: ═…═╗
+  const fill = Math.max(note ? 2 : 1, room - (note ? note.length + 5 : 1));
+  return {
+    top,
+    bottom: bottomCells.join(''),
+    indent: ' '.repeat(indent),
+    trail: note
+      ? { lead, tailLead: `${'═'.repeat(fill)} `, note, tailEnd: ' ══╗', openRight }
+      : { lead, tailLead: `${'═'.repeat(fill)}╗`, note: '', tailEnd: '', openRight },
+  };
 }
 
 // The rule in front of each line of a stepped footer: `╔═ `, `╠════ `, `╚═══════ `. Each rule is three columns

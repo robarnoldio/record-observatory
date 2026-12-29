@@ -11,7 +11,7 @@ import AlbumTextDivider from '../../../components/albumtextdivider.astro';
 import Cover from '../../../components/cover.astro';
 import AlbumFooter from '../../../components/albumfooter.astro';
 import AlbumKeys from '../../../components/albumkeys.astro';
-import AlbumViewToggle from '../../../components/albumviewtoggle.astro';
+import { viewToggleTrail } from '../../../lib/navtrail.js';
 import { albumCover, checkOverrides, coverCredits, coverFor } from '../../../lib/covers.js';
 
 export function getStaticPaths() {
@@ -36,8 +36,7 @@ const heading = headingLine(album.artist, album.title, siblingTitles);
 const covers = album.copies.map(copy => coverFor(copy.release_id) ?? albumCover(album));
 const { credits, groupArt } = coverCredits(covers);
 ---
-<AlbumTextLayout title={`${album.artist} — ${album.title}`} dashboardTypography navTabbable={false} showStats={false}>
-      <AlbumViewToggle view="text" textHref={album.href} coverHref={`${album.href}cover/`} />
+<AlbumTextLayout title={`${album.artist} — ${album.title}`} dashboardTypography navTabbable={false} showStats={false} navThrough="/albums/" navTrail={viewToggleTrail('text', album.href, `${album.href}cover/`)}>
       <p class="album-heading">{heading.shortened
         ? <><span aria-hidden="true">{heading.text}</span><span class="visually-hidden">{heading.full}</span></>
         : heading.text}</p>
