@@ -1,0 +1,5 @@
+---
+// A tracklist box border: the box-drawing rule is decoration, only the side name and total are read.
+const { parts } = Astro.props;
+---
+<span class="line">{parts.map(([text, decorative]) => decorative ? <span aria-hidden="true">{text}</span> : text)}</span>

@@ -181,3 +181,18 @@ output of the same album pages, one entry per page in index order: `href`, `arti
 site shows), `year` (or null) and `copies`. Top level: `schemaVersion` (bumped when a field is
 renamed, removed or changes meaning; adding a field does not bump it) and `collectionExport`. It holds
 only what the pages already show. `src/lib/manifest.test.js` compares it with the real page headings.
+
+## Discogs enrichment
+
+`data/discogs-enrichment.json` is exported from the Discogs-dump SQLite database
+(`scripts/discogs-export.py`, run where the database lives; see `scripts/discogs-load.py`) and
+committed. It is keyed by the CSV's `release_id`; a release logged after the dump month has no entry and
+its page shows the CSV view only. The CSV stays authoritative: whatever release you logged is the
+release enriched. The file is only read at build time. `src/lib/enrichment.js` holds the rules:
+
+- **Tracklist**: one box per record under each copy's details. The top border names side A and its
+  total, the bottom border mirrors side B; sides pair A/B, C/D and so on. A side total shows only when
+  every track on that side has a duration. The dump keeps no track type, so a heading ("Side 1 (20:34)",
+  "Part II") is an entry with neither a position nor a duration, and it is dropped wherever other
+  tracks have positions. Rows are 76 columns (74 plus a two-column margin each side).
+- **Original year**: a row under Released when the Discogs master's year is earlier than the pressing's.

@@ -1,0 +1,5 @@
+---
+// One tracklist line: the dot leader is decoration, so it is hidden from screen readers.
+const { line } = Astro.props;
+---
+<span class="line">{line.left}{line.right && <>{' '}<span aria-hidden="true">{line.dots}</span>{' '}{line.right}</>}</span>
