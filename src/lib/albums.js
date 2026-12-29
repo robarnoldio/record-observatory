@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto';
 import groups from '../../data/artist-groups.json' with { type: 'json' };
 import { loadLpCollection } from './collection.js';
+import { enrichmentFor } from './enrichment.js';
 import { validateSpecialFlags } from './formats.js';
 
 function fingerprint(value) {
   return createHash('sha256').update(value).digest('hex').slice(0, 10);
 }
 
-function slug(value, limit = Infinity) {
+export function slug(value, limit = Infinity) {
   const normalized = value.normalize('NFKD').toLowerCase()
     .replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   return (normalized || `untitled-${fingerprint(value)}`).slice(0, limit).replace(/-+$/g, '');
@@ -27,7 +28,11 @@ export function artistInitial(artist) {
   return /^[A-Z]$/.test(first ?? '') ? first : '#';
 }
 
-export function buildAlbumPages(records, groups = {}) {
+// `masterOf(record)` (optional) returns `{ id, year }` for the Discogs master a copy belongs to. Copies of
+// one artist and title normally share a page, but when they belong to different masters they are different
+// recordings (four conductors' "The Planets") and each master gets its own page, titled "Title (year)" with
+// the master's year. A copy without a master joins the page of the lowest master id.
+export function buildAlbumPages(records, groups = {}, { masterOf } = {}) {
   const assignments = new Map();
   const credits = new Set(records.map(record => record.Artist));
   if (!groups || typeof groups !== 'object' || Array.isArray(groups)) {
@@ -44,6 +49,16 @@ export function buildAlbumPages(records, groups = {}) {
     }
   }
 
+  const recordingsOf = new Map(); // [artistKey, title] -> Map(master id -> master year)
+  const titleKey = record => JSON.stringify([assignments.get(record.Artist) ?? record.Artist, record.Title]);
+  for (const record of records) {
+    const master = masterOf?.(record);
+    if (!master?.id) continue;
+    const masters = recordingsOf.get(titleKey(record)) ?? new Map();
+    if (!masters.get(master.id)) masters.set(master.id, master.year ?? null);
+    recordingsOf.set(titleKey(record), masters);
+  }
+
   const albums = new Map();
   for (const record of records) {
     if (!record.Artist?.trim() || !record.Title?.trim()) {
@@ -51,12 +66,15 @@ export function buildAlbumPages(records, groups = {}) {
     }
     const artistKey = assignments.get(record.Artist) ?? record.Artist;
     const artist = displayArtist(artistKey);
-    const identity = JSON.stringify([artistKey, record.Title]);
+    const masters = recordingsOf.get(titleKey(record));
+    const masterId = masters?.size > 1 ? (masterOf(record)?.id ?? Math.min(...masters.keys())) : null;
+    const title = masterId && masters.get(masterId) ? `${record.Title} (${masters.get(masterId)})` : record.Title;
+    const identity = JSON.stringify(masterId ? [artistKey, record.Title, masterId] : [artistKey, record.Title]);
     if (!albums.has(identity)) {
       albums.set(identity, {
-        identity, artistKey, artist, title: record.Title,
+        identity, artistKey, artist, title,
         artistSlug: slug(assignments.has(record.Artist) ? artist : artistSortKey(artist)),
-        albumSlug: slug(record.Title, 40), copies: [],
+        albumSlug: slug(title, 40), copies: [],
       });
     }
     albums.get(identity).copies.push(record);
@@ -149,7 +167,12 @@ export function loadAlbumPages() {
   if (!collection) {
     const { lpCollection, exportDateString } = loadLpCollection();
     validateSpecialFlags(lpCollection);
-    const albums = buildAlbumPages(lpCollection, groups);
+    const albums = buildAlbumPages(lpCollection, groups, {
+      masterOf: record => {
+        const entry = enrichmentFor(record);
+        return entry?.masterId && { id: entry.masterId, year: entry.masterYear };
+      },
+    });
     collection = {
       albums, exportDateString, hrefs: copyHrefs(albums),
       artistCount: new Set(albums.map(album => album.artistKey)).size,

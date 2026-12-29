@@ -196,3 +196,8 @@ release enriched. The file is only read at build time. `src/lib/enrichment.js` h
   "Part II") is an entry with neither a position nor a duration, and it is dropped wherever other
   tracks have positions. Rows are 76 columns (74 plus a two-column margin each side).
 - **Original year**: a row under Released when the Discogs master's year is earlier than the pressing's.
+- **Different recordings split**: copies with the same artist and title normally share a page, but when
+  they belong to different Discogs masters they are different recordings, and each master gets its own
+  page titled `Title (master year)` (`buildAlbumPages`' `masterOf` option; four conductors' "The Planets"
+  became four pages). A copy with no master joins the lowest master's page. The `Collection dedupe`
+  column is a different thing (intentional duplicates of one recording) and still isn't read by the pages.

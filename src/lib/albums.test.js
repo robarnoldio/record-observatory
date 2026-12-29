@@ -332,3 +332,24 @@ test('fillParts splits a leader row into the shown left text and the rest', () =
   assert.equal(cut.length, 70 - 2 - 1, 'a name that cannot fit is cut like fillTo cuts it');
   assert.ok(cutRest.endsWith(' 5'));
 });
+
+test('copies on different Discogs masters are different recordings and get their own pages', () => {
+  const copy = (id, Title = 'The Planets') => ({ Artist: 'Holst', Title, Released: '1979', release_id: id });
+  const masters = { 1: { id: 10, year: 1979 }, 2: { id: 20, year: 1962 }, 3: { id: 10, year: 1979 }, 4: null };
+  const masterOf = record => masters[record.release_id];
+  const records = [copy('1'), copy('2'), copy('3'), copy('4')];
+  const albums = buildAlbumPages(records, {}, { masterOf });
+  assert.deepEqual(albums.map(album => [album.title, album.copies.map(c => c.release_id)]),
+    [['The Planets (1962)', ['2']], ['The Planets (1979)', ['1', '3', '4']]]);
+  assert.deepEqual(albums.map(album => album.href), ['/albums/holst/the-planets-1962/', '/albums/holst/the-planets-1979/']);
+  // the same answer whatever the record order
+  assert.deepEqual(buildAlbumPages([...records].reverse(), {}, { masterOf }).map(album => [album.href, album.copies.length]),
+    albums.map(album => [album.href, album.copies.length]));
+});
+
+test('copies sharing a master, or with no master data, stay on one page', () => {
+  const records = [{ Artist: 'Holst', Title: 'The Planets', Released: '1979', release_id: '1' }, { Artist: 'Holst', Title: 'The Planets', Released: '1980', release_id: '2' }];
+  assert.equal(buildAlbumPages(records, {}, { masterOf: () => ({ id: 10, year: 1979 }) }).length, 1);
+  assert.equal(buildAlbumPages(records, {}, { masterOf: () => undefined })[0].title, 'The Planets');
+  assert.equal(buildAlbumPages(records)[0].title, 'The Planets');
+});
