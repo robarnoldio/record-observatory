@@ -251,6 +251,15 @@ Needs once, on the host: `~/covers/user-agent.txt` holding MusicBrainz's `App/ve
 A CSV release that is not in the database (it names them) has no enrichment; fixing that means a fresh extract
 from a Discogs dump (`scripts/discogs-extract.py`, then `discogs-load.py`, which rebuilds the database).
 
+## Browsing the enrichment database
+
+`datasette/` is a Datasette front end over `~/observatory/observatory.db` on the data host (read-only, opened
+immutable). Its compose file lives where the host keeps them, `/opt/compose/datasette/` (copy `compose.yml` and
+`metadata.yml` there; `docker compose up -d`). It listens on the host's LAN address only (no login, so it is not behind the tunnel): open
+http://192.168.1.20:8001/ from the home network. `metadata.yml` holds the saved queries
+(musicians and pairs credited on the most of your albums, companies, label catalog runs, other pressings of
+masters you own, an artist's albums with owned or not); add more there and restart the container.
+
 ## Cover art
 
 Covers come from MusicBrainz and the Cover Art Archive (CAA), never from Discogs (its API terms limit caching

@@ -1,0 +1,24 @@
+# Datasette over the Discogs enrichment database (read-only), on the data host. Listens on the host's LAN address
+# only (like metube): http://192.168.1.20:8001/ from the home network. It has no login, so it is not routed
+# through the Cloudflare tunnel; for use away from home, add an Access policy first or use
+# `ssh -L 8001:192.168.1.20:8001 dinkyboi`.
+# Deploy: copy this directory to /opt/compose/datasette on the host (the host's convention: compose definitions
+# live in /opt/compose/<service>), then `docker compose up -d` there.
+services:
+  datasette:
+    image: datasetteproject/datasette:latest
+    container_name: datasette
+    restart: unless-stopped
+    ports:
+      - "192.168.1.20:8001:8001"
+    volumes:
+      - /home/rob/observatory:/data:ro      # observatory.db, never written to
+      - ./metadata.yml:/config/metadata.yml:ro
+    # -i: open the file immutable (read-only, no journal), so a 21 GB file costs nothing to open.
+    command: >
+      datasette serve -i /data/observatory.db
+      --metadata /config/metadata.yml
+      --host 0.0.0.0 --port 8001
+      --setting sql_time_limit_ms 60000
+      --setting max_returned_rows 2000
+      --setting facet_time_limit_ms 3000

@@ -1,0 +1,56 @@
+title: Record Observatory lab
+description: The Discogs vinyl-LP database behind the site's enrichment. `releases.in_collection = 1` marks your releases.
+databases:
+  observatory:
+    queries:
+      top_musicians:
+        title: "Musicians credited on the most of my albums"
+        sql: |
+          select a.name, count(distinct c.release_id) as albums
+          from release_credits c
+          join releases r on r.id = c.release_id and r.in_collection = 1
+          join artists a on a.id = c.artist_id
+          where c.artist_id > 0
+          group by c.artist_id order by albums desc limit 150
+      musician_pairs:
+        title: "Pairs of musicians credited together on the most of my albums"
+        sql: |
+          with credited as (
+            select distinct c.release_id, c.artist_id
+            from release_credits c join releases r on r.id = c.release_id and r.in_collection = 1
+            where c.artist_id > 0)
+          select a1.name as one, a2.name as other, count(*) as albums
+          from credited x join credited y on x.release_id = y.release_id and x.artist_id < y.artist_id
+          join artists a1 on a1.id = x.artist_id join artists a2 on a2.id = y.artist_id
+          group by x.artist_id, y.artist_id order by albums desc limit 150
+      companies_in_my_collection:
+        title: "Studios, mastering, pressing plants and other companies on my albums"
+        sql: |
+          select co.entity, co.name, count(distinct co.release_id) as albums
+          from companies co join releases r on r.id = co.release_id and r.in_collection = 1
+          group by co.entity, co.name order by albums desc limit 300
+      label_catalog_run:
+        title: "My albums on a label, in catalog-number order (use % as a wildcard: CTI%  or  Impulse%)"
+        params: [label]
+        sql: |
+          select rl.catno, r.title, r.year, rl.name as label, r.id as release_id
+          from release_labels rl join releases r on r.id = rl.release_id and r.in_collection = 1
+          where rl.name like :label order by rl.catno
+      pressings_of_my_masters:
+        title: "How many pressings exist of each album I own, and how many of those I own"
+        sql: |
+          select m.title, m.year as original_year, count(*) as lp_pressings_in_discogs, sum(r.in_collection) as owned
+          from releases r join masters m on m.id = r.master_id
+          where r.master_id in (select master_id from releases where in_collection = 1 and master_id > 0)
+          group by m.id order by lp_pressings_in_discogs desc limit 200
+      artist_in_the_database:
+        title: "Every album (master) with an LP pressing, by an artist in the database, and whether I own it (try  Joni Mitchell)"
+        params: [artist]
+        sql: |
+          select m.year, m.title, max(r.in_collection) as owned, count(r.id) as lp_pressings
+          from masters m
+          join master_artists ma on ma.master_id = m.id
+          join artists a on a.id = ma.artist_id
+          left join releases r on r.master_id = m.id
+          where a.name = :artist
+          group by m.id having count(r.id) > 0 order by m.year is null, m.year
