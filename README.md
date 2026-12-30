@@ -272,7 +272,7 @@ image belongs to which release.
   changes), `covers.json`, `review.json` (loose matches and links whose title differs, to check by eye),
   `misses.json` (albums with no cover), and `state.json`.
 - **Serving** (`covers-server/`): nginx in a container on the same host, `docker compose up -d` from
-  `~/covers/server`, read-only, answering only `/img/<16 hex>-250|500.jpg` with a one-year immutable cache
+  `/opt/compose/covers` (copy `compose.yml` and `nginx.conf` there; the images stay in `~/covers/out/img`, where the sync writes them), read-only, answering only `/img/<16 hex>-250|500.jpg` with a one-year immutable cache
   header. A cloudflared tunnel route points `covers.robarnold.io` at `http://localhost:8083`. It never fetches
   on a miss. To take a cover down, delete its files and drop it from `data/covers.json`.
 - **In the repo**: `data/covers.json` (the sync's `release_id` to `{hash, source, kind, mbid}` map, copied

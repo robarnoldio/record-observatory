@@ -1,4 +1,4 @@
-# On dinkyboi, from ~/covers/server:  docker compose up -d
+# On dinkyboi, from /opt/compose/covers (compose definitions live in /opt/compose/<service>):  docker compose up -d
 # Listens on 127.0.0.1:8083 only; the Cloudflare tunnel (cloudflared on the host) points a hostname at it.
 services:
   covers:
@@ -8,7 +8,7 @@ services:
     ports:
       - "127.0.0.1:8083:80"
     volumes:
-      - ../out/img:/usr/share/nginx/html/img:ro
+      - /home/rob/covers/out/img:/usr/share/nginx/html/img:ro   # the sync's output; never written to here
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     read_only: true
     tmpfs:
