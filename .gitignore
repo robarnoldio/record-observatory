@@ -26,4 +26,4 @@ pnpm-debug.log*
 ## my customizations
 # Local Discogs collection export
 cheat-sheet.txt
-mockup.txt
+mockup.txt__pycache__/

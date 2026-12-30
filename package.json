@@ -10,7 +10,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "test": "node --test src/lib/"
+    "test": "node --test src/lib/",
+    "refresh": "node scripts/refresh.mjs"
   },
   "dependencies": {
     "astro": "^7.5.1",

@@ -227,6 +227,30 @@ release enriched. The file is only read at build time. `src/lib/enrichment.js` h
   `src/lib/frame.js`). The `/people/` stats block is people-centric: people with a page, everyone credited,
   albums with credits, and the Discogs dump month the credits come from (`peopleStats()`).
 
+## Refreshing the data
+
+After a new Discogs collection export, put the CSV in `data/collection/` and run one command:
+
+```
+npm run refresh                 # enrichment, covers, build, tests, report
+npm run refresh -- --dry-run    # what changed in the export; writes nothing
+npm run refresh -- --wait 600   # wait longer for the cover sync (default 180 s, 0 = don't wait)
+npm run refresh -- --no-covers  # enrichment only
+```
+
+`scripts/refresh.mjs` talks to the data host (`dinkyboi`, override with `REFRESH_HOST`) over ssh. It copies the
+CSV and the scripts over; runs `scripts/discogs-flag.py --apply` (marks the CSV's releases `in_collection` in
+`~/observatory/observatory.db`) and `discogs-export.py`; copies `data/discogs-enrichment.json` back; writes the
+cover worklist, starts `cover-sync.py` in `~/covers` unless one is already running, waits for it up to the time
+given, and copies back whatever `covers.json` it has (the sync rewrites its outputs every 25 albums, and the images
+are stored before an album is recorded, so a copy mid-run never points at a missing image); builds; runs the tests;
+and reports what changed and how far the sync got. It commits and pushes nothing. A long sync (a first run, or a
+big batch of new albums) keeps running on the host: run `npm run refresh` again later, it picks up the progress.
+Needs once, on the host: `~/covers/user-agent.txt` holding MusicBrainz's `App/version ( contact )` string.
+
+A CSV release that is not in the database (it names them) has no enrichment; fixing that means a fresh extract
+from a Discogs dump (`scripts/discogs-extract.py`, then `discogs-load.py`, which rebuilds the database).
+
 ## Cover art
 
 Covers come from MusicBrainz and the Cover Art Archive (CAA), never from Discogs (its API terms limit caching

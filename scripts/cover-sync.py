@@ -14,7 +14,7 @@ For each album it walks a ladder and stops at the first rung that yields an imag
   3. group-link     a release group linked to the Discogs master id
   4. search         a release-group search on artist and title; titles must match (see title_match)
 
-Results go in OUT/:  img/<hash>-250.jpg and img/<hash>-500.jpg, covers.json (release_id -> cover),
+Results go in OUT/ (the three JSON files are rewritten every 25 albums and at the end):  img/<hash>-250.jpg and img/<hash>-500.jpg, covers.json (release_id -> cover),
 review.json (matches worth a human look), misses.json, and state.json (what was tried, so a rerun resumes).
 Nothing here talks to Discogs. MusicBrainz is paced at one request per 1.1 s; backoff honours Retry-After.
 """
@@ -208,6 +208,25 @@ def save(path, data):
     os.replace(path + '.tmp', path)
 
 
+def write_outputs(items, state, out):
+    """covers.json, review.json and misses.json from what is in `state` so far (atomic, so a reader never sees half a file)."""
+    covers, review, misses = {}, [], []
+    for item in items:
+        entry = state.get(item['releaseIds'][0])
+        if entry is None and item['releaseIds'][0] in state:
+            misses.append({'href': item['href'], 'artist': item['artist'], 'title': item['title'], 'year': item['year'], 'releaseIds': item['releaseIds']})
+        if entry:
+            for rid in item['releaseIds']:
+                covers[rid] = {k: entry[k] for k in ('hash', 'source', 'kind', 'mbid')}
+            if entry['source'] == 'search-loose' or entry.get('titleDiffers'):
+                review.append({'href': item['href'], 'artist': item['artist'], 'title': item['title'],
+                               'matched': entry['mbtitle'], 'source': entry['source'], 'mbid': entry['mbid']})
+    save(os.path.join(out, 'covers.json'), covers)
+    save(os.path.join(out, 'review.json'), review)
+    save(os.path.join(out, 'misses.json'), misses)
+    return covers, review, misses
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('worklist'); p.add_argument('out')
@@ -241,23 +260,12 @@ def main():
         item_state = state[key]
         save(state_path, state)
         done += 1
+        if done % 25 == 0:
+            write_outputs(items, state, args.out)  # a long run can be pulled while it goes
         print(f'{n}/{len(items)} {item["artist"][:26]:26} :: {item["title"][:32]:32} -> '
               f'{item_state["source"] if item_state else "none"} ({time.time() - began:.0f}s)', flush=True)
 
-    covers, review, misses = {}, [], []
-    for item in items:
-        entry = state.get(item['releaseIds'][0])
-        if entry is None and item['releaseIds'][0] in state:
-            misses.append({'href': item['href'], 'artist': item['artist'], 'title': item['title'], 'year': item['year'], 'releaseIds': item['releaseIds']})
-        if entry:
-            for rid in item['releaseIds']:
-                covers[rid] = {k: entry[k] for k in ('hash', 'source', 'kind', 'mbid')}
-            if entry['source'] == 'search-loose' or entry.get('titleDiffers'):
-                review.append({'href': item['href'], 'artist': item['artist'], 'title': item['title'],
-                               'matched': entry['mbtitle'], 'source': entry['source'], 'mbid': entry['mbid']})
-    save(os.path.join(args.out, 'covers.json'), covers)
-    save(os.path.join(args.out, 'review.json'), review)
-    save(os.path.join(args.out, 'misses.json'), misses)
+    covers, review, misses = write_outputs(items, state, args.out)
     by_source = collections.Counter(e['source'] if e else 'none' for e in state.values())
     print(f'\nthis run: {done} albums. totals: {dict(by_source)}; review {len(review)}; misses {len(misses)}')
     print('http:', dict(stats))
