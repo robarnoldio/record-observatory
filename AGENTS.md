@@ -4,16 +4,14 @@ Open work lives in `BACKLOG.md`: check it first and tick items off in the same c
 
 ```
 astro dev --background     # start the dev server (manage with `astro dev stop|status|logs`)
-node --test src/lib/albums.test.js
+npm test
 npm run build
 ```
 
-There is no `npm test` script. Tests and the build must pass before every commit.
+Tests and the build must pass before every commit.
 The Astro dev toolbar is disabled in `astro.config.mjs`: its buttons add Tab stops ahead of the page,
 which gets in the way of testing keyboard navigation.
-Docs: https://docs.astro.build ([routing](https://docs.astro.build/en/guides/routing/),
-[components](https://docs.astro.build/en/basics/astro-components/),
-[styling](https://docs.astro.build/en/guides/styling/)). `README.md` is the design record
+`README.md` is the design record
 for the pages (URLs, grouping, flags, picker, truncation, keyboard); read it before changing them.
 
 `CLAUDE.md` is a symlink to this file. Edit `AGENTS.md` and never write to `CLAUDE.md`: a write
@@ -42,31 +40,9 @@ copies by object identity (`hrefs` from `loadAlbumPages()`), never by `release_i
 
 ## Code layout
 
-- Shared rules live in `src/lib/`, not in components: `albums.js` (grouping, URLs, copy links,
-  `artistCounts`), `labels.js` (label pages, `labelCounts`), `collection.js` (`isUpgradeCandidate`),
-  `formats.js` (`copyFlags`, `isMono`), `catalog.js`
-  (artist completeness, bars and the artist-index orderings), `text.js` (`shorten`, `shortenUnique`,
-  `headingLine`), `frame.js` (frame helpers).
-- `src/layouts/Shell.astro` is the page shell for every page with the main nav (head, viewport,
-  body margin, navigation); `albumtextlayout.astro` wraps it for the album pages.
+- Shared rules live in `src/lib/`, not in components.
 - Homepage widgets mostly take `collection` as a prop; the album components call `loadAlbumPages()`
   directly. Follow the neighbouring component.
-
-## Look and feel
-
-Monospace text with box-drawing frames, `[SELECTED]` brackets, and a 78-column frame
-(`FRAME_WIDTH` in `src/lib/frame.js`; 74 usable columns for names). Phones shrink the root font so 78
-columns fit (`src/styles/base.css`). Sparse `·` dots are decoration only: mark them `aria-hidden`.
-Links are the browser's link blue with no underline and no visited color. Focus is an inverse-video
-cursor. Vertical spacing on album pages is deliberately tight. Names are shortened at the first comma,
-slash or paren; the width is a preference, so a title may run past it when shortening would make
-sibling albums indistinguishable.
-
-## Keyboard and links
-
-Some browsers (Safari, Vivaldi) skip plain links on Tab, so links that should be reachable carry an
-explicit `tabindex="0"`. Album pages take the main nav out of the tab order (`tabindex="-1"`); Tab runs
-Discogs, prev, return to index, next. Pickers are one tab stop (roving tabindex) with arrow keys.
 
 ## Commits
 
