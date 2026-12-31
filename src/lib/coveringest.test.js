@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addPairs, confirm, emptySession, prune, publishable, retake, review, setRelease, skip, suggest, swap } from './coveringest.js';
+import { addPairs, confirm, emptySession, noBack, removeShot, prune, publishable, retake, review, setRelease, skip, suggest, swap } from './coveringest.js';
 
 const release = (release_id, Artist, Title, catalog, CollectionFolder = 'A') =>
   ({ release_id, Artist, Title, 'Catalog#': catalog, CollectionFolder });
@@ -78,4 +78,28 @@ test('only confirmed pairs with a good front are published; a bad back does not 
   ]);
   assert.deepEqual(ready.map(r => r.n), [1]);
   assert.deepEqual(held.map(r => r.n), [3, 4]);
+});
+
+test('a missing back is declared, later shots move up, and names stay with pairs that come out right', () => {
+  const session = emptySession();
+  const shots = ['1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg', '6.jpg', '7.jpg'];
+  addPairs(session, shots); // 3.jpg had no back: 3|4, 5|6, 7 left over
+  session.pairs[0].releaseId = '1';
+  session.pairs[1].releaseId = '2';
+  noBack(session, shots, 2);
+  assert.deepEqual(session.pairs.map(p => [p.front, p.back, p.releaseId]),
+    [['1.jpg', '2.jpg', '1'], ['3.jpg', null, '2'], ['4.jpg', '5.jpg', undefined], ['6.jpg', '7.jpg', undefined]]);
+  removeShot(session, shots, 3, '5.jpg');
+  assert.deepEqual(session.pairs.map(p => [p.front, p.back]), [['1.jpg', '2.jpg'], ['3.jpg', null], ['4.jpg', '6.jpg']]);
+});
+
+test('a confirmed release is not guessed again, and hand-picked or accepted crops are not flagged', () => {
+  const session = emptySession();
+  addPairs(session, ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg']);
+  for (const file of ['a.jpg', 'c.jpg']) session.photos[file] = { found: true, ratio: 1.2, lines: ['Hubert Laws', 'Crying Song'] };
+  setRelease(session, 1, '1', releases);
+  session.pairs[1].cropOk = true;
+  const rows = review(session, releases).rows;
+  assert.notEqual(rows[1].release?.release_id, '1');
+  assert.deepEqual(rows[1].flags.filter(flag => flag.startsWith('front')), []);
 });

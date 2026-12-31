@@ -1,0 +1,131 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Cover review</title>
+<style>
+  body { font: 13px monospace; margin: 0; }
+  header { position: sticky; top: 0; background: #fff; border-bottom: 2px solid #999; padding: 8px 12px; z-index: 1; }
+  main { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px; align-items: flex-start; }
+  section { width: 540px; border: 2px solid #999; padding: 8px; }
+  section.confirmed { border-color: #2a2; } section.flagged { border-color: #c00; } section.skipped { opacity: .45; }
+  .shots { display: flex; gap: 8px; } figure { margin: 0; width: 266px; }
+  img.crop { width: 266px; height: 266px; object-fit: contain; background: #ddd; }
+  button { font: inherit; margin: 2px 2px 0 0; cursor: pointer; }
+  button.choice { display: block; width: 100%; text-align: left; padding: 4px 6px; }
+  input { font: inherit; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 4px; }
+  .flag { color: #c00; margin: 4px 0; } .name { margin: 6px 0; }
+  dialog img { max-height: 80vh; display: block; cursor: crosshair; }
+  dialog .stage { position: relative; display: inline-block; }
+  dialog i { position: absolute; width: 10px; height: 10px; margin: -5px; background: #f0f; border-radius: 5px; pointer-events: none; }
+</style>
+<header>
+  <span id="count">loading...</span>
+  <label><input type="checkbox" id="all" style="width:auto"> show finished pairs too</label>
+  <button id="confirmAll">accept all unflagged</button>
+  <button id="publish">publish confirmed</button>
+  <div id="message" class="flag"></div>
+</header>
+<main></main>
+<dialog><p>Click the sleeve's four corners: top left, top right, bottom right, bottom left.</p><div class="stage"></div><p><button id="auto">back to automatic</button> <button id="cancel">cancel</button></p></dialog>
+<script type="module">
+const $ = selector => document.querySelector(selector);
+const main = $('main'), dialog = $('dialog'), showAll = $('#all');
+let data;
+
+// All text from the export goes in as text, never as markup.
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(Boolean));
+  return node;
+}
+const button = (text, action, props) => el('button', { textContent: text, onclick: action, ...props });
+const words = r => `${r.artist} :: ${r.title} :: ${r.catalog} :: ${r.label} ${r.year === '0' ? '' : r.year} :: ${r.folder}`;
+const discogs = r => el('a', { href: `https://www.discogs.com/release/${encodeURIComponent(r.id)}`, target: '_blank', rel: 'noopener', textContent: 'discogs' });
+
+async function send(action, working = 'working...') {
+  $('#message').textContent = working;
+  const response = await fetch('/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action) });
+  const result = await response.json();
+  if (!response.ok) { $('#message').textContent = result.error; return; }
+  data = result;
+  $('#message').textContent = result.log.join(' | ');
+  draw();
+}
+
+const finished = row => row.status === 'skipped' || (row.status === 'confirmed' && !row.flags.length);
+
+function choice(row, release) {
+  return el('div', {}, button(words(release), () => send({ type: 'set', n: row.n, id: release.id }), { className: 'choice' }), discogs(release));
+}
+
+function card(row) {
+  const n = row.n;
+  const shots = row.photos.map((photo, i) => el('figure', {},
+    el('img', { className: 'crop', loading: 'lazy', src: `/crop/${encodeURIComponent(photo.file)}?v=${encodeURIComponent(photo.key)}` }),
+    el('figcaption', {}, `${i ? 'back' : 'front'} ${photo.file}`,
+      el('br'),
+      button('turn', () => send({ type: 'rotate', n, file: photo.file })),
+      button('fix crop', () => pickCorners(photo)),
+      button('not a sleeve shot', () => confirm(`Drop ${photo.file} and pair the later shots again?`) && send({ type: 'removeShot', n, file: photo.file })))));
+
+  const results = el('div');
+  let timer;
+  const search = el('input', { placeholder: 'search: title, performer, catalog number...', oninput() {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const found = await (await fetch(`/search?q=${encodeURIComponent(this.value)}`)).json();
+      results.replaceChildren(...found.map(release => choice(row, release)));
+    }, 200);
+  } });
+
+  const open = row.status !== 'confirmed' && row.status !== 'skipped';
+  const frontFlagged = row.flags.some(flag => flag.startsWith('front:'));
+  return el('section', { id: `p${n}`, className: `${row.status}${row.flags.length ? ' flagged' : ''}` },
+    el('b', { textContent: `${n}. ${row.status}${row.published ? ', published' : ''}` }),
+    el('div', { className: 'shots' }, ...shots),
+    ...row.flags.map(flag => el('div', { className: 'flag', textContent: `! ${flag}` })),
+    frontFlagged && button('use this front crop anyway', () => send({ type: 'acceptCrop', n })),
+    row.status === 'confirmed' && el('div', { className: 'name' }, words(row.release), ' ', discogs(row.release)),
+    row.status === 'suggested' && el('div', { className: 'name' }, 'best guess (click to accept):', choice(row, row.release)),
+    open && row.others.length > 0 && el('div', { className: 'name' }, 'or:', ...row.others.map(release => choice(row, release))),
+    row.status !== 'skipped' && el('details', { open: row.status === 'unknown' }, el('summary', { textContent: 'search the collection' }), search, results),
+    el('div', {},
+      !open && button('undo', () => send({ type: 'reopen', n })),
+      row.status !== 'skipped' && button('leave out', () => send({ type: 'skip', n })),
+      row.photos.length === 2 && button('swap front/back', () => send({ type: 'swap', n })),
+      row.photos.length === 2
+        ? button('this one has no back', () => confirm(`Pair ${n} keeps only its front, and every later pair is made again. Go on?`) && send({ type: 'noBack', n }))
+        : button('it does have a back', () => send({ type: 'expectBack', n }))));
+}
+
+function draw() {
+  const shown = data.rows.filter(row => showAll.checked || !finished(row));
+  const tally = status => data.rows.filter(row => row.status === status).length;
+  $('#count').textContent = `${data.rows.length} pairs: ${tally('confirmed')} confirmed, ${tally('skipped')} left out, ${data.rows.filter(row => !finished(row)).length} to look at`
+    + (data.leftover ? `  |  ${data.leftover} has no partner` : '') + '  ';
+  const y = scrollY;
+  main.replaceChildren(...shown.map(card));
+  scrollTo(0, y);
+}
+
+function pickCorners(photo) {
+  const stage = dialog.querySelector('.stage'), points = [];
+  const image = el('img', { src: `/whole/${encodeURIComponent(photo.file)}?v=${photo.rotate}` });
+  image.onclick = event => {
+    const x = event.offsetX / image.clientWidth, y = event.offsetY / image.clientHeight;
+    points.push(x, y);
+    stage.append(el('i', { style: `left:${x * 100}%;top:${y * 100}%` }));
+    if (points.length === 8) { dialog.close(); send({ type: 'corners', file: photo.file, corners: points }); }
+  };
+  stage.replaceChildren(image);
+  $('#auto').onclick = () => { dialog.close(); send({ type: 'corners', file: photo.file, corners: null }); };
+  $('#cancel').onclick = () => dialog.close();
+  dialog.showModal();
+}
+
+showAll.onchange = draw;
+$('#confirmAll').onclick = () => confirm('Accept the best guess for every pair with nothing flagged? Glance through them first.') && send({ type: 'confirmAll' });
+$('#publish').onclick = () => confirm('Put the confirmed front covers on the covers host and add them to the site data?') && send({ type: 'publish' }, 'publishing, this takes a while...');
+data = await (await fetch('/state')).json();
+$('#message').textContent = '';
+draw();
+</script>

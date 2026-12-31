@@ -266,19 +266,22 @@ masters you own, an artist's albums with owned or not); add more there and resta
 
 Camera settings and the session checklist: [docs/cover-capture.md](docs/cover-capture.md).
 
-`npm run covers -- <session folder>` (macOS, needs the Xcode command line tools) turns a folder of sleeve
-photos, front then back in filename order, into a review sheet, `work/review.html`. It straightens and crops
-each sleeve (`scripts/cover-scan.swift`, Vision), reads its text and suggests the release from a full
-collection export: the newest one in the session folder, else in `data/collection/`. `--folder "<name>"`
-prefers the releases in that Discogs folder and lists the ones not shot. Crops that are more than 4% off
-square are flagged. Decisions are saved in the folder's `session.json`, so a rerun redoes only what changed:
-`--confirm all|1,2`, `--set 3=<release_id>`, `--skip 4`, `--swap 5`, `--rotate IMG_0001=180` (added to the
-usual turn), `--retake IMG_0001=IMG_0031`. Deleting both photos of a pair drops it. `--confirm all` leaves flagged pairs alone. Photos are only read.
+`npm run covers -- <session folder> --review` (macOS, needs the Xcode command line tools) turns a folder of
+sleeve photos, front then back in filename order, into named covers. It straightens and crops each sleeve
+(`scripts/cover-scan.swift`, Vision), reads its text, suggests the release from a full collection export (the
+newest one in the session folder, else in `data/collection/`) and opens a review page served on this Mac only
+(`scripts/cover-review.mjs`, port 4545). There you accept or search for a name, leave a pair out, turn or swap
+shots, pick a crop's corners by hand, say a back was never shot or a shot is a stray (later pairs are made
+again), and publish. `--folder "<name>"` prefers the releases in that Discogs folder. The same corrections
+exist as command line options (see `scripts/cover-ingest.mjs`). Decisions are saved in the folder's
+`session.json`; photos are only read.
 
-`--publish` takes the confirmed pairs: it makes square 250 and 500 px fronts, copies them to the covers host
-and checks they are served, archives both photos untouched in `~/covers/originals/<release_id>/` there, and
-adds the hashes to `data/cover-overrides.json`. Then test, build, commit and push. A release that is only in
-the session folder's newer export is brought in with `npm run refresh` first. Rules and tests: `src/lib/coveringest.js`.
+Publishing takes the confirmed pairs: it makes square 250 and 500 px fronts, copies them to the covers host
+and checks they are served, archives the photos untouched in `~/covers/originals/<release_id>/` there, and
+adds the hashes to `data/cover-overrides.json`. Publishing again sends only what changed and withdraws a cover
+whose name was taken back. Then test, build, commit and push. A release that is only in the session folder's
+newer export is brought in with `npm run refresh` first. The export is read at startup, so restart the page
+after adding one. Rules and tests: `src/lib/coveringest.js`.
 
 ### Automatic covers
 

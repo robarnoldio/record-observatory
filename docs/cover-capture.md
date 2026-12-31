@@ -31,30 +31,16 @@
 
 ```sh
 cd ~/projects/record-collection
-npm run covers -- ~/Pictures/covers-staging/crate-07 --folder "Crate 07"
-open ~/Pictures/covers-staging/crate-07/work/review.html
-npm run covers -- ~/Pictures/covers-staging/crate-07 --confirm all
+npm run covers -- ~/Pictures/covers-staging/crate-07 --review
 ```
 
-Give the photo folder as a full or `~/` path. `--folder` must match Discogs exactly, is remembered, and can be
-left out (the whole collection is searched). `--folder ""` clears it.
+The review page opens in the browser and saves every click. Ctrl-C in the terminal when done.
 
-## Fixing things (add after the photo folder)
+- Accept a suggestion or search the collection; leave out what you don't want
+- Then "accept all unflagged", after glancing through them
+- "fix crop": click the corners top left, top right, bottom right, bottom left
+- "this one has no back" / "not a sleeve shot": later pairs are made again
+- "publish confirmed", then test, build, commit `data/cover-overrides.json` and push
 
-| Problem | Option |
-|---|---|
-| Accept a flagged pair | `--confirm 7` |
-| Wrong album | `--set 7=<release_id>` |
-| Leave it out | `--skip 7` |
-| Front and back reversed | `--swap 7` |
-| Image turned wrong | `--rotate IMG_0001=180` |
-| Reshot a photo (export into the same folder) | `--retake IMG_0001=IMG_0031` |
-
-## Publish
-
-```sh
-npm run covers -- ~/Pictures/covers-staging/crate-07 --publish
-npm test && npm run build
-```
-
-Then commit `data/cover-overrides.json` and push.
+Records not logged in Discogs can't be named. Log them, put a new export in the session folder and restart
+the page.
