@@ -2,6 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from 'csv-parse/sync';
 
+// Discogs joins some formats with " + " (`3xLP + Box`), so split on both, as formats.js does.
+export function isLp(record) {
+  return Boolean(record.Format?.split(/[,+]/).some(x => /^\d*xLP$|^LP$/.test(x.trim())));
+}
+
 let cached;
 export function loadLpCollection() {
   // Cached so every consumer sees the same record objects (album links match by identity).
@@ -30,12 +35,7 @@ function readLpCollection() {
     skip_empty_lines: true,
   });
 
-  const lpCollection = collection.filter(record =>
-    // Discogs joins some formats with " + " (`3xLP + Box`), so split on both, as formats.js does.
-    record.Format?.split(/[,+]/).some(
-      x => /^\d*xLP$|^LP$/.test(x.trim())
-    )
-  );
+  const lpCollection = collection.filter(isLp);
 // date of the export file for humans to enjoy
 const exportTimestamp =
   csvFilename.match(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/);
